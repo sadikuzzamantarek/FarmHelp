@@ -10,6 +10,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import "react-native-reanimated";
 
 import { AppThemeProvider, useAppTheme } from "@/contexts/app-theme";
+import { AuthProvider } from "@/contexts/auth";
 import { ToastProvider } from "@/contexts/toast";
 
 export const unstable_settings = {
@@ -40,6 +41,10 @@ function RootNavigator() {
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="seeds" options={{ headerShown: false }} />
+        <Stack.Screen name="auth" options={{ headerShown: false }} />
+        <Stack.Screen name="lands" options={{ headerShown: false }} />
+        <Stack.Screen name="bookings" options={{ headerShown: false }} />
+        <Stack.Screen name="provider" options={{ headerShown: false }} />
         <Stack.Screen
           name="modal"
           options={{ presentation: "modal", title: "Modal" }}
@@ -55,7 +60,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AppThemeProvider>
         <ToastProvider>
-          <RootNavigator />
+          <AuthProvider>
+            <RootNavigator />
+          </AuthProvider>
         </ToastProvider>
       </AppThemeProvider>
     </SafeAreaProvider>

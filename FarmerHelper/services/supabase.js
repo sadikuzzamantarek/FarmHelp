@@ -1,4 +1,5 @@
 import "react-native-url-polyfill/auto";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
 
 let _client = null;
@@ -29,7 +30,17 @@ export function getSupabase() {
   const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
   if (!_client)
-    _client = createClient(url, key, { global: { fetch: fetchWithTimeout } });
+    _client = createClient(url, key, {
+      global: { fetch: fetchWithTimeout },
+      auth: {
+        // Prototype auth is email + password (decision 2026-12-07). The session
+        // must survive app restarts, so supabase-js persists it in AsyncStorage.
+        storage: AsyncStorage,
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: false,
+      },
+    });
   return _client;
 }
 
@@ -44,6 +55,23 @@ export async function fetchAllProviders() {
     .select("id, name, lat, lng");
   if (error) throw error;
   return data;
+}
+
+/**
+ * The provider row claimed by a signed-in user (FR-14 ownership).
+ * Returns null when the account is not a provider owner.
+ */
+export async function fetchProviderByOwner(userId) {
+  const client = getSupabase();
+  if (!client) throw new Error("Supabase is not configured (.env)");
+  if (!userId) return null;
+  const { data, error } = await client
+    .from("providers")
+    .select("id, name, lat, lng, owner_id")
+    .eq("owner_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ?? null;
 }
 
 /**

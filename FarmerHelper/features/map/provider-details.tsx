@@ -28,6 +28,9 @@ type ProviderDetailsProps = {
   origin: { lat: number; lng: number };
   /** Highlights the seed the farmer searched for. */
   seedId?: string | null;
+  /** Opens the booking request form for this provider. */
+  onRequestBooking?: (providerId: string) => void;
+  isSignedIn?: boolean;
   onClose: () => void;
 };
 
@@ -42,6 +45,8 @@ export function ProviderDetails({
   provider,
   origin,
   seedId,
+  onRequestBooking,
+  isSignedIn = false,
   onClose,
 }: ProviderDetailsProps) {
   const insets = useSafeAreaInsets();
@@ -409,8 +414,7 @@ export function ProviderDetails({
                     style={[styles.contactHint, { color: colors.textMuted }]}
                   >
                     Demo providers do not publish phone numbers. Contact details
-                    will appear after a booking is accepted, once booking is
-                    built.
+                    appear here after the provider accepts a booking request.
                   </Text>
                 </View>
               </View>
@@ -420,6 +424,32 @@ export function ProviderDetails({
               This is a synthetic test record for the FarmHelper demo. It is not
               a real business.
             </Text>
+
+            {onRequestBooking ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Request booking from ${provider?.name ?? "provider"}`}
+                onPress={() => providerId && onRequestBooking(providerId)}
+                style={({ pressed }) => [
+                  styles.bookButton,
+                  {
+                    backgroundColor: colors.primary,
+                    opacity: pressed ? 0.86 : 1,
+                  },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name={isSignedIn ? "calendar-plus" : "login"}
+                  size={18}
+                  color={colors.onPrimary}
+                />
+                <Text
+                  style={[styles.bookButtonText, { color: colors.onPrimary }]}
+                >
+                  {isSignedIn ? "Request booking" : "Sign in to request"}
+                </Text>
+              </Pressable>
+            ) : null}
 
             <Pressable
               accessibilityRole="button"
@@ -693,6 +723,19 @@ const styles = StyleSheet.create({
     lineHeight: 15,
     marginTop: 16,
     textAlign: "center",
+  },
+  bookButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 12,
+    paddingVertical: 14,
+    marginTop: 14,
+  },
+  bookButtonText: {
+    fontSize: 15,
+    fontWeight: "800",
   },
   doneButton: {
     borderRadius: 12,

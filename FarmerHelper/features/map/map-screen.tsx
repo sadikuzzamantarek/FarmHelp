@@ -5,6 +5,7 @@ import {
   Layer,
   Map,
   Marker,
+  type CameraRef,
 } from "@maplibre/maplibre-react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -22,6 +23,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Skeleton } from "@/components/skeleton";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { BookingFormModal } from "@/components/booking-form-modal";
+import { LandFormModal } from "@/components/land-form-modal";
 import { withAlpha } from "@/constants/app-theme";
 import {
   SERVICES,
@@ -36,6 +39,7 @@ import {
   type SeedId,
 } from "@/constants/seeds";
 import { useAppTheme } from "@/contexts/app-theme";
+import { useAuth } from "@/contexts/auth";
 import { useToast } from "@/contexts/toast";
 
 import {
@@ -44,6 +48,9 @@ import {
   runGeoMatch,
 } from "@/services/geoClient";
 import { fetchRoadPath } from "@/services/supabase";
+import { getLand, type Land } from "@/services/lands";
+import { haversineKm } from "@/utils/geoEngine";
+import { formatArea } from "@/utils/units";
 import { ProviderDetails } from "./provider-details";
 
 const MAP_STYLES = {
@@ -77,11 +84,17 @@ const distanceLabel = (kind?: string) =>
  */
 export default function MapScreen() {
   const mapRef = useRef<any>(null);
+  const cameraRef = useRef<CameraRef>(null);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { colors, mode, isDark } = useAppTheme();
   const { showToast } = useToast();
-  const params = useLocalSearchParams<{ service?: string; seed?: string }>();
+  const { isSignedIn, displayName } = useAuth();
+  const params = useLocalSearchParams<{
+    service?: string;
+    seed?: string;
+    land?: string;
+  }>();
   const routeServiceId = getService(params.service)?.id;
   const routeSeedId = getSeed(params.seed)?.id;
 
@@ -100,6 +113,11 @@ export default function MapScreen() {
   const [selectedProviderId, setSelectedProviderId] = useState<string | null>(
     null,
   );
+  const [landSaveOpen, setLandSaveOpen] = useState(false);
+  const [activeLand, setActiveLand] = useState<Land | null>(null);
+  const [bookingProviderId, setBookingProviderId] = useState<string | null>(
+    null,
+  );
 
   // Farmer request options
   const [serviceType, setServiceType] = useState<ServiceId>(
@@ -112,10 +130,99 @@ export default function MapScreen() {
   const [maxTotalCostTk, setMaxTotalCostTk] = useState("2000");
   const [travelCostPerKm, setTravelCostPerKm] = useState("10");
 
+  // Reuse a saved land: `?land=<id>` centres the map and fills the area
+  // (FR-19.5, AT-16).
+  useEffect(() => {
+    const landId = typeof params.land === "string" ? params.land : null;
+    if (!landId || !isSignedIn) return;
+
+    let cancelled = false;
+    getLand(landId)
+      .then((land) => {
+        if (cancelled || !land) return;
+        setActiveLand(land);
+        setAcres(String(Number(land.areaAcres.toFixed(2))));
+        setCenter({ lat: land.lat, lng: land.lng });
+        cameraRef.current?.flyTo({
+          center: [land.lng, land.lat],
+          zoom: 13,
+          duration: 700,
+        });
+        showToast(`Using ${land.name}`, "info");
+      })
+      .catch((error: any) => {
+        if (!cancelled) {
+          showToast(error?.message ?? "Could not load that land", "error");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [params.land, isSignedIn, showToast]);
+
   const activeService = getService(serviceType) ?? SERVICES[0];
   const activeSeed = getSeed(seedId) ?? SEEDS[0];
   const accent = getServiceAccent(activeService, mode);
   const isSeed = activeService.unit === "kg";
+
+  // ---- booking request (FR-09 demo slice) ----
+  const bookingProvider = bookingProviderId
+    ? providers[bookingProviderId]
+    : null;
+  const bookingOffer = bookingProvider?.services?.[serviceType] ?? null;
+  const bookingVarieties = bookingOffer?.varieties ?? null;
+  const bookingHasVarieties =
+    !!bookingVarieties && Object.keys(bookingVarieties).length > 0;
+  const bookingVariety = bookingHasVarieties
+    ? bookingVarieties[seedId]
+    : null;
+  const bookingUnitPrice = !bookingOffer
+    ? null
+    : isSeed
+      ? bookingHasVarieties
+        ? bookingVariety && bookingVariety.available !== false
+          ? Number(bookingVariety.price_per_kg ?? bookingVariety.price)
+          : null
+        : Number(bookingOffer.price_per_kg ?? bookingOffer.price)
+      : Number(bookingOffer.price_per_acre ?? bookingOffer.price);
+  const bookingDistanceKm =
+    bookingProvider &&
+    Number.isFinite(bookingProvider.lat) &&
+    Number.isFinite(bookingProvider.lng)
+      ? haversineKm(center, {
+          lat: bookingProvider.lat,
+          lng: bookingProvider.lng,
+        })
+      : null;
+
+  const saveThisLand = () => {
+    if (!isSignedIn) {
+      showToast("Sign in to save this land", "info");
+      router.push("/auth");
+      return;
+    }
+    setLandSaveOpen(true);
+  };
+
+  const requestBooking = (providerId: string) => {
+    if (!isSignedIn) {
+      setSelectedProviderId(null);
+      showToast("Sign in to send a booking request", "info");
+      router.push("/auth");
+      return;
+    }
+    const quantity = isSeed ? Number(kgNeeded) : Number(acres);
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      showToast(
+        isSeed ? "Enter the seed quantity first." : "Enter the land area first.",
+        "error",
+      );
+      return;
+    }
+    setSelectedProviderId(null);
+    setBookingProviderId(providerId);
+  };
 
   const statusColor =
     statusTone === "error"
@@ -444,6 +551,7 @@ export default function MapScreen() {
         style={styles.flex}
       >
         <Camera
+          ref={cameraRef}
           initialViewState={{ center: [center.lng, center.lat], zoom: 11 }}
         />
 
@@ -537,7 +645,24 @@ export default function MapScreen() {
               {status}
             </Text>
           </View>
-        <ThemeToggle compact />
+        <View style={styles.topActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Save this location as a land"
+            onPress={saveThisLand}
+            style={[
+              styles.saveLandButton,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="map-marker-plus-outline"
+              size={18}
+              color={colors.primary}
+            />
+          </Pressable>
+          <ThemeToggle compact />
+        </View>
       </View>
 
       {/* Fixed farmer crosshair = map center */}
@@ -626,6 +751,40 @@ export default function MapScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
+            {activeLand ? (
+              <View
+                style={[
+                  styles.landBanner,
+                  { backgroundColor: colors.primarySoft },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="land-plots-marker"
+                  size={15}
+                  color={colors.primary}
+                />
+                <Text
+                  style={[styles.landBannerText, { color: colors.text }]}
+                  numberOfLines={1}
+                >
+                  Using {activeLand.name} ·{" "}
+                  {formatArea(activeLand.areaAcres, "acre")}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Stop using this land"
+                  hitSlop={8}
+                  onPress={() => setActiveLand(null)}
+                >
+                  <MaterialCommunityIcons
+                    name="close"
+                    size={15}
+                    color={colors.textMuted}
+                  />
+                </Pressable>
+              </View>
+            ) : null}
+
             {/* Service chips */}
             <View style={styles.chips}>
               {SERVICES.map((service) => {
@@ -1044,7 +1203,45 @@ export default function MapScreen() {
         }
         origin={center}
         seedId={isSeed ? seedId : null}
+        isSignedIn={isSignedIn}
+        onRequestBooking={requestBooking}
         onClose={() => setSelectedProviderId(null)}
+      />
+
+      <LandFormModal
+        visible={landSaveOpen}
+        location={center}
+        onClose={() => setLandSaveOpen(false)}
+        onSaved={(land) => {
+          if (land) setActiveLand(land);
+        }}
+      />
+
+      <BookingFormModal
+        visible={!!bookingProviderId}
+        providerId={bookingProviderId}
+        providerName={
+          bookingProvider?.name ?? bookingProviderId ?? "Provider"
+        }
+        serviceType={serviceType}
+        serviceLabel={activeService.label}
+        unit={isSeed ? "kg" : "acre"}
+        quantity={isSeed ? Number(kgNeeded) || 0 : Number(acres) || 0}
+        unitPrice={
+          bookingUnitPrice != null && Number.isFinite(bookingUnitPrice)
+            ? bookingUnitPrice
+            : null
+        }
+        seedId={isSeed ? seedId : null}
+        seedLabel={isSeed ? activeSeed.label : null}
+        distanceKm={bookingDistanceKm}
+        travelCostPerKm={Number(travelCostPerKm) || 0}
+        distanceKind={bookingDistanceKm != null ? "straight-line estimate" : null}
+        landId={activeLand?.id ?? null}
+        landName={activeLand?.name ?? null}
+        farmerName={displayName}
+        onClose={() => setBookingProviderId(null)}
+        onCreated={() => setBookingProviderId(null)}
       />
     </View>
   );
@@ -1201,6 +1398,19 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: "600",
     flexShrink: 1,
+  },
+  topActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  saveLandButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   crosshair: {
     position: "absolute",
@@ -1373,6 +1583,20 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: "600",
     marginTop: 2,
+  },
+  landBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginTop: 12,
+  },
+  landBannerText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "700",
   },
   chips: {
     flexDirection: "row",

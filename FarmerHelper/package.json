@@ -14,6 +14,9 @@
     "preview-match": "node ./scripts/preview-match.js",
     "build-preview": "node ./scripts/build-preview.js",
     "seed-supabase": "node ./scripts/seed-supabase.js",
+    "create-demo-accounts": "node ./scripts/create-demo-accounts.js",
+    "check-auth": "node ./scripts/check-auth.js",
+    "test": "node --test tests/units.test.mjs tests/booking-status.test.mjs",
     "build-roads": "node ./scripts/build-roads.js",
     "upload-roads": "node ./scripts/upload-roads.js",
     "check-roads": "node ./scripts/check-roads.js"
@@ -21,6 +24,7 @@
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
     "@maplibre/maplibre-react-native": "^11.5.0",
+    "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-picker/picker": "2.11.1",
     "@react-navigation/bottom-tabs": "^7.4.0",
     "@react-navigation/elements": "^2.6.3",

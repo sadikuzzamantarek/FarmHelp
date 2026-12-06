@@ -278,10 +278,10 @@ flowchart LR
 
 | Area                                  | Current state                                                                                                            | Evidence / files                                      |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| App shell                             | Expo Router with tabs; Home and Explore are still template screens                                                       | `app/(tabs)/index.tsx`, `app/(tabs)/explore.tsx`      |
+| App shell                             | Expo Router with tabs; Home is the farmer service launcher; Explore is hidden                                          | `app/(tabs)/index.tsx`, `app/(tabs)/explore.tsx`      |
 | Map screen                            | MapLibre map, provider markers, center crosshair, booking options card, best/candidate results, road polyline            | `app/(tabs)/map.tsx`                                  |
 | Simulator                             | Form-based scenario runner with timing output                                                                            | `app/(tabs)/simulate.jsx`                             |
-| Tab configuration                     | Home, Explore, Simulate explicitly configured; `map` route exists but is not explicitly styled/ordered in the tab layout | `app/(tabs)/_layout.tsx`                              |
+| Tab configuration                     | Home, Find (map) and Simulator explicitly configured; Explore hidden with `href: null`                                      | `app/(tabs)/_layout.tsx`                              |
 | Matching (server road)                | `nearby_providers_road` RPC via pgr_dijkstra                                                                             | `services/supabase.js`, `supabase/routing-schema.sql` |
 | Matching (server Haversine)           | `nearby_providers` RPC via `ST_DistanceSphere`                                                                           | `supabase/schema.sql`                                 |
 | Matching (local fallback)             | Haversine + score in JS                                                                                                  | `utils/geoEngine.js`                                  |
@@ -290,24 +290,25 @@ flowchart LR
 | Road graph                            | 33,220 vertices / 34,159 edges from OSM, loaded to Supabase                                                              | `supabase/road-data.json`, `scripts/build-roads.js`   |
 | Seeding                               | Service-role seeding of providers and services                                                                           | `scripts/seed-supabase.js`                            |
 | Preview                               | Browser preview and static map preview                                                                                   | `preview/index.html`                                  |
-| Auth / booking / provider app / admin | Not implemented                                                                                                          | —                                                     |
-| Automated tests / CI                  | Not implemented                                                                                                          | —                                                     |
-| Provider profile, equipment, onboarding | Not implemented — providers are seeded rows with no owner or account                                                  | —                                                     |
-| Saved lands, NASA/soil data, crop suggestion | Not implemented                                                                                                  | —                                                     |
-| Communication, job tracking, ratings  | Not implemented                                                                                                          | —                                                     |
+| Auth / provider onboarding / admin | Auth: email + password prototype. Provider accounts are linked by a script, not an onboarding wizard. No admin console | `scripts/create-demo-accounts.js` |
+| Automated tests / CI                  | `node --test` unit tests for units and booking status; no CI or RPC integration tests                                    | `tests/`                                              |
+| Provider profile, equipment, onboarding | Not implemented — providers are seeded rows; `owner_id` links a demo account only                                     | —                                                     |
+| Saved lands (MVP), NASA/soil data, crop suggestion | Saved lands work (point + typed area, save/reuse/edit/archive). NASA/soil + crop suggestion: not implemented                                                                                                  | —                                                     |
+| Communication, job tracking, ratings  | Booking request + accept/decline exist (demo slice). Chat, push, job tracking and ratings: not implemented                                                                                                          | —                                                     |
 | Marketplace, ledger, transport        | Not implemented                                                                                                          | —                                                     |
 
 **Known technical debt (do not mistake for requirements):**
 
 - `services/api.js` hardcodes a LAN IP (`http://192.168.1.112:3000`) instead of using environment configuration.
-- In Supabase mode, `loadGeoContext()` maps providers with `services: {}`, so the client-side `findBestProvider` fallback cannot rank them if both RPCs fail.
 - `rankCandidateRows()` does not re-apply the `max_distance_km` filter after road distance is computed; road distance can exceed the straight-line prefilter radius.
-- No request persistence, no auth, no input sanitisation beyond numeric coercion.
-- No error boundaries, structured logging, or telemetry.
-- No versioned DB migrations; SQL files are applied manually.
-- Providers are keyed by text id with no owner (`auth.users`); an ownership model is needed before provider accounts.
-- Schema is single-role (public read). Roles and per-role RLS must be designed before any write feature.
-- No notification, queue, or scheduled-job infrastructure exists (needed for FR-16 and FR-20).
+- Booking is a demo slice: no counter-offer, expiry job, chat, job tracking or ratings yet.
+- Provider accounts exist only for the demo (linked by `scripts/create-demo-accounts.js`); no onboarding wizard or verification.
+- Live auth/RLS is unverified: the project URL in `.env` does not resolve (`kodsqtpchprbxupbobsu.supabase.co`).
+- Road-graph files are generated and git-ignored; a fresh clone must rebuild/upload them.
+- No CI, no RPC integration tests, no structured logging or telemetry.
+- Schema now lives in versioned migrations (applied manually via the SQL editor or the Supabase CLI).
+- `providers` still uses a text id; `owner_id` links an account but onboarding/verification are missing.
+- RLS covers owners for lands/bookings and provider responses; admin/support roles and audit policies are still to be designed.
 
 ---
 
@@ -324,9 +325,9 @@ flowchart LR
 | FR-05 | Simulation and evaluation                        | Should                    | Implemented (prototype) | R0.1           | —         |
 | FR-06 | Road-network data pipeline                       | Should                    | Implemented (prototype) | R0.1           | —         |
 | FR-07 | Degraded/offline operation                       | Must                      | Implemented (partial)   | R0.2           | —         |
-| FR-08 | Authentication, roles and profiles               | Must (target)             | Not started             | R0.2           | 4         |
-| FR-09 | Booking and request lifecycle                    | Must (target)             | Not started             | R0.3           | 3         |
-| FR-10 | Provider workspace (see FR-14, FR-17)            | Should (target)           | Not started             | R0.3           | 1         |
+| FR-08 | Authentication, roles and profiles               | Must (target)             | Partial (email/password) | R0.2           | 4         |
+| FR-09 | Booking and request lifecycle                    | Must (target)             | Partial (demo slice)     | R0.3           | 3         |
+| FR-10 | Provider workspace (see FR-14, FR-17)            | Should (target)           | Partial (inbox)          | R0.3           | 1         |
 | FR-11 | Admin and analytics                              | Could                     | Not started             | R1.0           | 10        |
 | FR-12 | Notifications, localization, accessibility       | Should                    | Not started             | R0.4           | 3         |
 | FR-13 | Farmer marketplace (experimental)                | Could                     | Not started             | R2.0           | 9         |
@@ -335,7 +336,7 @@ flowchart LR
 | FR-16 | Communication system                             | Must (target)             | Not started             | R0.3           | 3         |
 | FR-17 | Onboarding and job tracking ("working track")    | Must (onboarding) / Should (tracking) | Not started | R0.3 / R0.4    | 4         |
 | FR-18 | Equipment live location and dispatch (**needs discussion**) | Could          | Not started             | R1.1           | 5         |
-| FR-19 | Saved lands and marks                            | Should (foundation)       | Not started             | R0.2           | 7         |
+| FR-19 | Saved lands and marks                            | Should (foundation)       | Partial (point + area)   | R0.2           | 7         |
 | FR-20 | Environmental and soil data (NASA and others)    | Should                    | Not started             | R0.5           | 6         |
 | FR-21 | Crop suggestion                                  | Should (market input: Could) | Not started          | R0.5           | 8         |
 | FR-22 | Business model, transactions and logistics       | Should (ledger) / Could (payments, transport) | Not started | R1.0 / R2.0 | 10     |
@@ -995,7 +996,7 @@ erDiagram
     ROAD_VERTEX ||--o{ ROAD_EDGE : target
 ```
 
-`FARMER_REQUEST` and `BOOKING` are **proposed** and not yet in `schema.sql`.
+`FARMER_REQUEST` is still proposed. `BOOKING` now exists in a demo form (`bookings`, migration 006); its full state machine is not built yet.
 
 ### 5.1b Extended conceptual model (proposed — v0.2)
 
@@ -1039,12 +1040,15 @@ All tables in 5.1b except those in 5.2 are **proposed**.
 
 | Table               | Columns                                                                                                                  | Notes                           |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
-| `providers`         | `id text PK`, `name text`, `lat float8`, `lng float8`, `geog geography(point,4326) generated`                            | GiST index `providers_geog_idx` |
+| `providers`         | `id text PK`, `name text`, `lat float8`, `lng float8`, `owner_id uuid`, `geog geography(point,4326) generated` | GiST index `providers_geog_idx`; owner links an auth user |
 | `provider_services` | `provider_id text FK`, `service_type text check`, `price numeric`, `available boolean`, `seed_varieties jsonb`, PK `(provider_id, service_type)` | Cascade delete; seed offers carry per-variety prices |
+| `user_profiles`     | `id uuid PK = auth.users.id`, `name`, `phone`, `language`, `roles text[]` | Trigger creates the row; users edit name/phone/language only |
+| `lands`             | `id uuid`, `owner_id`, `name`, `lat`, `lng`, `area_acres`, `display_unit`, `attributes jsonb`, `archived` | Owner-only RLS; acres stored canonically |
+| `bookings`          | `id uuid`, `farmer_id`, `provider_id`, `service_type`, `quantity`, `land_id`, `price_snapshot jsonb`, `status`, `expires_at` | Demo lifecycle; provider RLS by `owner_id`; price snapshot at request time |
 | `road_vertices`     | `id int PK`, `lon float8`, `lat float8`, `geom geometry(point,4326) generated`                                           | GiST index                      |
 | `road_edges`        | `id int PK`, `source int FK`, `target int FK`, `cost float8`, `reverse_cost float8`, `geom geometry(linestring,4326)`    | Source/target indexes           |
 
-**RLS:** public read policies exist for `providers` and `provider_services`; `anon` can execute the read-only RPCs. Write access requires the service role (scripts) or a future authenticated provider policy.
+**RLS:** public read policies exist for `providers` and `provider_services`; `anon` can execute the read-only RPCs. Authenticated owners can write their own `lands`, and a provider owner can read/answer `bookings` for their provider row. Service-role writes are limited to scripts. Admin/support policies are still to be designed.
 
 ### 5.2b Proposed physical schema (v0.2)
 
@@ -1193,7 +1197,7 @@ Lower score is better. Both normalisers are bounded by the farmer's own constrai
 | Max cost/distance = 0           | Division by zero risk; validation must reject                                                                                   |
 | Provider not connected to roads | Use Haversine for that provider (never drop silently)                                                                           |
 | Road distance > straight line   | Expected; ensure the distance filter still applies                                                                              |
-| One-way road                    | `reverse_cost = -1`, honoured by `pgr_dijkstra(..., directed := false)` with reverse-cost semantics                             |
+| One-way road                    | `reverse_cost = -1`, honoured by `pgr_dijkstra(..., directed := true)` (fixed 2026-12-07; the prototype used `directed := false`)                                  |
 
 ### 6.6 Worked example
 
@@ -1466,34 +1470,50 @@ flowchart LR
 FarmerHelper/
 ├── app/                        # Expo Router routes
 │   ├── (tabs)/
-│   │   ├── _layout.tsx         # tab bar
-│   │   ├── index.tsx           # template Home
-│   │   ├── explore.tsx         # template Explore
-│   │   ├── map.tsx             # MapLibre matching screen
+│   │   ├── _layout.tsx         # tab bar (Home · Find · Simulator; Explore hidden)
+│   │   ├── index.tsx           # farmer Home: service tiles + account card
+│   │   ├── explore.tsx         # template Explore (hidden)
+│   │   ├── map.tsx             # lazy MapLibre route (+ dev-build notice)
 │   │   └── simulate.jsx        # scenario simulator
-│   ├── _layout.tsx             # root stack
+│   ├── auth.tsx                # email/password sign in / sign up
+│   ├── lands.tsx               # saved lands list + edit
+│   ├── bookings.tsx            # farmer booking requests
+│   ├── provider.tsx            # provider inbox (accept/decline)
+│   ├── seeds.tsx               # seed catalogue
+│   ├── _layout.tsx             # root stack + theme/toast/auth providers
 │   └── modal.tsx
-├── components/                 # UI primitives (template)
-├── constants/                  # theme
+├── components/                 # UI primitives, skeletons, land/booking modals
+├── constants/                  # theme, services, seeds
+├── contexts/                   # app theme, toast, auth
+├── features/map/               # MapLibre screen + provider detail sheet
 ├── hooks/                      # color scheme/theme hooks
 ├── services/
 │   ├── api.js                  # json-server client (hardcoded LAN IP)
 │   ├── geoClient.js            # backend selection + fallback
-│   └── supabase.js             # RPC client + 8s timeout
+│   ├── supabase.js             # RPC client + 8s timeout + session storage
+│   ├── auth.ts                 # email/password auth + profile
+│   ├── lands.ts                # saved-lands CRUD
+│   └── bookings.ts             # booking requests + contact RPC
 ├── utils/
 │   ├── geoEngine.js            # Haversine + ranking
+│   ├── units.ts                # acre/decimal/bigha/hectare
+│   ├── bookingStatus.ts        # status rules + expiry
 │   └── farmMatchEngine.js      # legacy grid Dijkstra
 ├── supabase/
-│   ├── schema.sql              # providers + Haversine RPC
-│   ├── routing-schema.sql      # pgRouting tables/functions
+│   ├── migrations/             # SOURCE OF TRUTH (6 files)
+│   ├── schema.sql              # (history) providers + Haversine RPC
+│   ├── routing-schema.sql      # (history) pgRouting tables/functions
 │   ├── road-data.json          # generated graph (git-ignored)
 │   └── road-data.sql           # generated SQL (git-ignored)
+├── tests/                      # node --test unit tests
 ├── scripts/
 │   ├── generate-geo-data.js
 │   ├── build-roads.js
 │   ├── upload-roads.js
 │   ├── check-roads.js
 │   ├── seed-supabase.js
+│   ├── create-demo-accounts.js
+│   ├── check-auth.js
 │   ├── preview-match.js
 │   └── .cache/                 # OSM PBF cache (git-ignored)
 ├── preview/                    # Leaflet preview + roads.geojson
@@ -1527,6 +1547,8 @@ npm run web                 # web preview
 # Data and backend
 npm run generate-geo        # regenerate real-coordinate dataset
 npm run seed-supabase       # providers/services -> Supabase
+npm run create-demo-accounts # demo farmer/provider logins + provider link
+npm run check-auth -- --email <demo> --password <demo>  # auth/RLS smoke test
 npm run build-roads         # OSM -> road-data.json/sql + preview
 npm run upload-roads        # road graph -> Supabase
 npm run check-roads         # verify graph/topology
@@ -1535,17 +1557,21 @@ npm run build-preview       # build static Leaflet preview
 
 # Quality
 npm run lint
+npm test
 ```
 
 **Database setup order (current):**
 
-1. Enable PostGIS and pgRouting in Supabase.
-2. Run `supabase/schema.sql`.
-3. Run `supabase/routing-schema.sql`.
-4. `npm run seed-supabase`.
-5. `npm run build-roads`.
-6. `npm run upload-roads`.
-7. Verify with `nearby_providers`, `nearby_providers_road`, `road_distance_km`, `road_path`.
+1. Create/reuse a Supabase project; put the URL + keys in `.env`.
+2. Run `supabase/migrations/` in order: extensions → core → routing → user_profiles → lands → bookings.
+3. Enable Email auth; disable email confirmation for the demo.
+4. `npm run seed-supabase` (adds `seed_varieties`).
+5. `npm run create-demo-accounts`.
+6. `npm run check-auth -- --email … --password …`.
+7. `npm run build-roads` → `npm run upload-roads` → `npm run check-roads`.
+8. Verify with `nearby_providers`, `nearby_providers_road`, `road_distance_km`, `road_path`.
+
+`docs/demo-runbook.md` is the step-by-step version with expected results and troubleshooting.
 
 ### 8.7 Degradation matrix
 
@@ -1897,6 +1923,12 @@ flowchart LR
 | ---------- | --------------------------------------- | -------------------------------------- | -------- |
 | 2026-11-12 | Document initialised from the prototype | Provide a shared baseline for the team | All      |
 | 2026-11-14 | Scope expanded with FR-14 to FR-22; FR-04.9/04.10 superseded; FR-13 priority set to Could (experimental); FR-07.5 raised to Should; FR-08 raised to Must (target) | Ten new feature requests; booking requires auth; offline requires a stable on-device store | FR-04, FR-07, FR-08, FR-13–FR-22, 1.4, 11 |
+| 2026-12-07 | Prototype auth is email + password; phone OTP deferred until an SMS provider is budgeted | No SMS cost while iterating; email auth proves identity + RLS | FR-08.1 |
+| 2026-12-07 | Demo-first booking slice: `Requested → Accepted/Declined/Cancelled`, script-linked demo accounts | Prove the end-to-end story before the full state machine/onboarding | FR-09, FR-10, FR-14, FR-17 |
+| 2026-12-07 | Saved lands start as point + typed area (acres canonical, unit configurable) | Fastest route to AT-16; polygon/marks are additive | FR-19.1, D-20 |
+| 2026-12-07 | Provider phone lives on `user_profiles` and is revealed only by `booking_contact()` after acceptance | Contact privacy (D-21) without a public phone column | FR-09, FR-15.6 |
+| 2026-12-07 | pgRouting uses `directed := true` with a real `reverse_cost` column | The prototype ignored one-way streets; road distance must be legal | FR-06, §6.8 |
+| 2026-12-07 | Cloud Supabase dev project now; local CLI stack deferred | Docker is not installed on the current machine; migrations keep the schema reproducible | FR-08, NFR-29 |
 
 ---
 
@@ -1957,6 +1989,9 @@ PSP_API_KEY=...                       # future, Edge Function secret
 | `npm run lint`          | ESLint                                 |
 | `npm run generate-geo`  | Regenerate the real-coordinate dataset |
 | `npm run seed-supabase` | Upload providers/services to Supabase  |
+| `npm run create-demo-accounts` | Create demo farmer/provider logins and link a provider |
+| `npm run check-auth`    | Terminal auth + RLS smoke test         |
+| `npm test`              | Unit tests (units, booking status)     |
 | `npm run build-roads`   | Build OSM road graph                   |
 | `npm run upload-roads`  | Upload graph to Supabase               |
 | `npm run check-roads`   | Check graph/routing sanity             |
@@ -2003,6 +2038,7 @@ PSP_API_KEY=...                       # future, Edge Function secret
 | 0.1     | 2026-11-12 | AI draft for Sadik | Initial SRS + working plan based on the current codebase |
 | 0.2     | 2026-11-14 | AI draft for Sadik | Added FR-14–FR-22 and sections 3.14–3.23; cleaned v0.1 inline notes (FR-01.2/01.6, 02.7, 03.3, 04.1/04.4/04.9/04.10, 07.2/07.3/07.5, 08.1/08.4, 11.6); added roles, extended state machine, proposed schema/RLS, NFR-25–38, architecture 8.9–8.14, risks R-16–R-28, decisions D-19–D-34, tests AT-16–AT-28; reconciled scope (Section 11) and release plan; added PRD companion |
 | 0.3     | 2026-11-16 | AI draft for Sadik | Added FR-01.10 seed varieties; added `provider_services.seed_varieties`; documented the seed catalogue + variety-aware pricing in the context/progress docs |
+| 0.4     | 2026-12-07 | AI implementation for Sadik | Demo slice: email/password auth + `user_profiles`; saved lands (point + area); booking request + provider inbox; versioned migrations and one-way routing fix; updated §2.6, §3.1 statuses, §5.2 schema and §12 decisions |
 
 
 ### Appendix F — Traceability: your 10 feature requests

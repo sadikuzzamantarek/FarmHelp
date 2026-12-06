@@ -30,8 +30,8 @@
 |---|---|---|---|
 | R0.1 | Map + matching + road routing prototype | ✅ | Existing prototype, unchanged this session |
 | R0.2 (UI shell) | Tile-first Home, service-aware Map, seed catalogue, provider details, light/dark theme | 🟡 | Code complete; needs `npm run android` check by the user |
-| R0.2 (data) | Auth, saved lands, GPS, validation, offline cache | ⬜ | Not started |
-| R0.3 | Provider profile + onboarding + booking | ⬜ | Not started |
+| R0.2 (data) | Auth, saved lands, validation, offline cache | 🟡 | Demo slice done: email/password auth, saved lands (point + area), booking request, provider inbox. GPS, offline cache and Bangla pending |
+| R0.3 | Provider profile + onboarding + booking | 🚧 | Provider inbox prototype works; onboarding wizard and full booking lifecycle not started |
 | R0.4 | Job tracking, ratings, notifications | ⬜ | Not started |
 | R0.5 | NASA/soil insight + crop suggestion | ⬜ | Not started |
 | R1.0 | Ledger-lite, admin, hardening, pilot | 🧊 | Deferred |
@@ -43,7 +43,7 @@
 | Feature | Status | Where | Notes |
 |---|---|---|---|
 | Provider discovery + ranking | ✅ | `utils/geoEngine.js`, Supabase RPCs | Working prototype |
-| Road-distance routing + polyline | ✅ | `supabase/routing-schema.sql`, `services/supabase.js` | Working prototype |
+| Road-distance routing + polyline | ✅ | `supabase/migrations/…routing_schema`, `services/supabase.js` | Working prototype; one-way fix needs a `check-roads` run |
 | Haversine / json-server fallback | ✅ | `services/geoClient.js` | Working prototype |
 | Simulator screen | ✅ | `app/(tabs)/simulate.jsx` | Untouched; still light-themed |
 | Tile-first Home screen | 🟡 | `app/(tabs)/index.tsx` | New |
@@ -56,11 +56,19 @@
 | Skeleton loading + retry | 🟡 | `components/skeleton.tsx`, map route/screen | No blank screens or full-screen spinner |
 | Light/dark theme toggle | 🟡 | `contexts/app-theme.tsx`, `components/theme-toggle.tsx` | Persists on web only |
 | Supabase offers loaded for markers/fallback | 🟡 | `services/supabase.js`, `services/geoClient.js` | Fixes G-04 |
-| Auth / profiles / roles | ⬜ | — | Blocks booking |
-| Saved lands + marks | ⬜ | — | R0.2 |
-| Booking + chat + jobs | ⬜ | — | R0.3/R0.4 |
+| Auth / profiles / roles | 🟡 | `contexts/auth.tsx`, `services/auth.ts`, `app/auth.tsx`, `supabase/migrations/…user_profiles` | Email + password; session persists; live check pending |
+| Saved lands (point + area) | 🟡 | `app/lands.tsx`, `components/land-form-modal.tsx`, `services/lands.ts` | Save from map, reuse, edit, archive |
+| Land area units | ✅ | `utils/units.ts`, `tests/units.test.mjs` | acre/decimal/bigha/hectare; 9 tests |
+| Booking request + price snapshot | 🟡 | `components/booking-form-modal.tsx`, `services/bookings.ts`, migration 006 | Requested → Accepted/Declined/Cancelled |
+| Farmer bookings screen | 🟡 | `app/bookings.tsx` | Status, cancel, contact after acceptance |
+| Provider inbox | 🟡 | `app/provider.tsx` | RLS-owned requests, accept/decline |
+| Booking status rules | ✅ | `utils/bookingStatus.ts`, `tests/booking-status.test.mjs` | 8 tests |
+| Demo accounts + auth check | 🟡 | `scripts/create-demo-accounts.js`, `scripts/check-auth.js` | Needs a live project to pass |
+| Versioned DB migrations | 🟡 | `supabase/migrations/` | 6 files; apply on a live project |
+| One-way road routing fix | 🟡 | migration 003, `supabase/routing-schema.sql` (history) | Needs `check-roads` after upload |
+| Saved lands + marks | 🟡 | — | Point + area only; polygon/marks pending |
 | NASA/soil + crop suggestion | ⬜ | — | R0.5 |
-| Automated tests | ⬜ | — | Recommended next engineering task |
+| Automated tests | 🟡 | `tests/` | 17 unit tests (units, booking status); no CI/integration tests yet |
 
 ---
 
@@ -84,18 +92,28 @@
 | 2026-11-16 | Seed requests now rank by the selected variety's price; providers without that variety are excluded; provider details list every variety's price | `utils/geoEngine.js`, `services/geoClient.js`, `features/map/provider-details.tsx` | `preview-match` Potato scenario returned 11 providers |
 | 2026-11-16 | Added `provider_services.seed_varieties` and included it in the Supabase seed script | `supabase/schema.sql`, `scripts/seed-supabase.js` | SQL/script updated; database run pending |
 | 2026-11-16 | Fixed the Android release build: Expo font config used `"style": "regular"`, which AAPT rejects (valid: `normal` / `italic`); updated `app.json` and the generated `xml_bangla_font.xml` | `app.json`, `android/app/src/main/res/font/xml_bangla_font.xml` | `gradlew :app:processReleaseResources` → BUILD SUCCESSFUL |
+| 2026-12-07 | Added 6 versioned Supabase migrations (extensions, core, routing, profiles, lands, bookings) and made migrations the schema source of truth | `supabase/migrations/*` | `npx tsc --noEmit` + ESLint passed; SQL pending a live project |
+| 2026-12-07 | Fixed pgRouting to honour one-way streets (`directed := true`, real `reverse_cost`); the prototype's `directed := false` + `rcost` alias ignored them | `supabase/migrations/…routing_schema` | SQL only; verify with `npm run check-roads` after upload |
+| 2026-12-07 | Added email/password auth with AsyncStorage session persistence, a profile/roles table and a sign-up trigger | `contexts/auth.tsx`, `services/auth.ts`, `app/auth.tsx`, `app/_layout.tsx`, `services/supabase.js` | tsc + ESLint passed; live auth blocked by an unreachable project host |
+| 2026-12-07 | Added saved lands MVP: save the map crosshair as a named land with a typed area, reuse it, edit/archive it | `app/lands.tsx`, `components/land-form-modal.tsx`, `services/lands.ts`, `utils/units.ts`, map screen | tsc + ESLint + 9 unit tests passed |
+| 2026-12-07 | Added booking requests with a price snapshot, a farmer bookings screen and cancel-before-acceptance | `components/booking-form-modal.tsx`, `services/bookings.ts`, `app/bookings.tsx`, `utils/bookingStatus.ts` | tsc + ESLint + 8 unit tests passed |
+| 2026-12-07 | Added a provider inbox (accept/decline) with RLS ownership and a `booking_contact()` RPC that reveals the phone only after acceptance | `app/provider.tsx`, migration 006, provider detail sheet copy | tsc + ESLint passed; RLS needs a live project |
+| 2026-12-07 | Added Home account card + quick links (My lands, My bookings, Provider inbox) and turned the "book" step from SOON to live | `app/(tabs)/index.tsx` | tsc + ESLint passed |
+| 2026-12-07 | Added `npm test`, demo account creation and an auth/RLS check script; wrote the Monday demo runbook | `tests/*`, `scripts/create-demo-accounts.js`, `scripts/check-auth.js`, `docs/demo-runbook.md` | `npm test` 17/17 passed; `check-auth` fails fast on the dead project URL |
 
 **Verification commands used this session**
 
 ```bash
-npx tsc --noEmit          # passed
-npx eslint <changed files>  # passed
-npm run preview-match     # passed (Potato seed scenario)
-.\gradlew.bat :app:processReleaseResources  # passed (Windows, from android/)
+npx tsc --noEmit                          # passed
+npx eslint <changed files>                # passed (0 errors, 0 warnings)
+npm test                                  # 17/17 passed
+npm run check-auth                        # fails fast: project host does not resolve
+node --check scripts/*.js                 # passed
 ```
 
-No `npx expo start` / `npm run android` was run by the assistant. The user
-will verify on the dev build.
+No `npx expo start` / `npm run android` was run. Live auth/RLS could not be
+exercised because `.env` points at `kodsqtpchprbxupbobsu.supabase.co`, which
+does not resolve. Follow `docs/demo-runbook.md` on the Android machine.
 
 ---
 
@@ -122,6 +140,22 @@ will verify on the dev build.
 
 ---
 
+## 4b. Demo-slice decisions (2026-12-07)
+
+| Decision | Rationale |
+|---|---|
+| Email + password auth for the prototype; phone OTP deferred | No SMS cost while iterating; email auth is enough to prove identity + RLS |
+| Session persisted in AsyncStorage | Users should not sign in on every launch; also the first step toward offline caching |
+| Saved lands start as point + typed area | Fastest route to AT-16; polygon/marks are additive |
+| Land area stored in acres, displayed in the chosen unit | One canonical value; bigha stays configurable (D-20) |
+| Booking request stores a price snapshot + land reference | Later price changes must not rewrite an existing request (FR-09.8) |
+| Provider inbox uses RLS ownership, no separate admin endpoint | A provider can only read/answer their own bookings |
+| Provider phone stored on the profile and revealed by `booking_contact()` after acceptance | Keeps contact private until a booking is accepted (D-21) |
+| Expiry is derived at read time (`expires_at < now()`) | No scheduled job needed for the demo |
+| `directed := true` in pgRouting | The prototype ignored one-way streets, which weakened the "real road distance" claim |
+
+---
+
 ## 5. Known limitations (this UI slice)
 
 | ID | Limitation | Impact | Next step |
@@ -135,18 +169,26 @@ will verify on the dev build.
 | UI-07 | No Bangla strings yet | Demo path is English | Add `i18n/` and Bangla labels for Home + Map first |
 | UI-08 | The map does not exist in Expo Go (MapLibre is a native module) | Map tab shows a build notice; use `npm run android` | Expected: the app must be tested in its own dev build |
 | UI-09 | Provider phone numbers are not in the database | Detail sheet shows "not shared yet" | Add `phone` during provider onboarding (R0.3) |
-| UI-10 | Seed varieties are not yet in the live Supabase project | Until SQL + reseed, the app uses base seed prices and shows a warning | Run `supabase/schema.sql` then `npm run seed-supabase` |
+| UI-10 | Seed varieties are not yet in the live Supabase project | Until SQL + reseed, the app uses base seed prices and shows a warning | Run the migrations + `npm run seed-supabase` |
+| UI-11 | Live auth/RLS is unverified; the `.env` project host does not resolve | Sign-in cannot work until a project is created/reactivated | Follow `docs/demo-runbook.md` §1–3 |
+| UI-12 | Provider accounts are linked by a script, not an onboarding wizard | Providers cannot self-serve yet | FR-14/FR-17A next |
+| UI-13 | Booking is a demo slice (no counter-offer, expiry job, chat, job tracking, ratings) | Not the full FR-09 lifecycle | Extend after Monday verification |
+| UI-14 | Saved lands have no polygon, marks, photos or crop history | FR-19 is only partly met | Add after the booking demo is stable |
+| UI-15 | Road data is absent locally (git-ignored) | Road mode falls back to Haversine until rebuilt | `npm run build-roads` → `upload-roads` |
+| UI-16 | Booking distance is a straight-line estimate, even when the match used road distance | The booking snapshot may differ slightly from the ranked card | Store the match's distance/kind when creating the request (next iteration) |
 
 ---
 
 ## 6. Next actions (recommended order)
 
-1. **Run the Supabase update** (user): `supabase/schema.sql` → `npm run seed-supabase` → reload the app.
-2. **Verify on the Android dev build**: Home → Seed → catalogue → Potato → map → match → provider details.
-3. Fix any layout issues found on a small screen (360×640) and a large one.
-4. Add `phone` to the provider model (schema + onboarding) so the contact row can show a real number.
-5. Add optional GPS ("use my location") with `expo-location` — requires a dev-build rebuild.
-6. Start the R0.2 data work: `supabase/migrations/` baseline, anonymous auth, saved lands.
+1. **Create/reactivate the Supabase project** and update `.env` (the current host does not resolve).
+2. **Apply the 6 migrations** in order, then `npm run seed-supabase` and `npm run create-demo-accounts`.
+3. **Prove auth from the terminal**: `npm run check-auth -- --email farmer.demo@farmhelper.test --password "FarmDemo123!"` (then the provider account).
+4. **Rebuild the app** (`npm install` → `npx expo prebuild --platform android` → `npm run android`) and run the device script in `docs/demo-runbook.md` §5.
+5. **Rebuild the road graph** (`npm run build-roads` → upload → `check-roads`) and confirm one-way routing + road ≥ straight line.
+6. Fix any layout issues found on 360×640 and on a large screen.
+7. **Provider onboarding wizard** (FR-14/FR-17A): profile, hub, offers, availability — the next prototype step.
+8. Then extend booking: counter-offer, expiry job, chat, job tracking; add GPS (`expo-location`) and the offline cache.
 
 ---
 
@@ -168,3 +210,4 @@ will verify on the dev build.
 | Date | Change |
 |---|---|
 | 2026-11-16 | Created this tracker; recorded the tile-first Home + service-filtered Map + light/dark theme session |
+| 2026-12-07 | Recorded the demo slice: migrations, email/password auth, saved lands, booking request, farmer bookings, provider inbox, tests, demo runbook |

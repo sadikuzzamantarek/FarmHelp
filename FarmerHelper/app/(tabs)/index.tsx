@@ -20,6 +20,8 @@ import {
   type ServiceDefinition,
 } from "@/constants/services";
 import { useAppTheme } from "@/contexts/app-theme";
+import { useAuth } from "@/contexts/auth";
+import { useToast } from "@/contexts/toast";
 
 const H_PADDING = 16;
 const GAP = 12;
@@ -37,9 +39,8 @@ const STEPS = [
   },
   {
     icon: "calendar-check-outline" as const,
-    title: "Book and track",
-    body: "Booking and job tracking are coming next.",
-    soon: true,
+    title: "Request and follow",
+    body: "Send a booking request and see the provider's answer.",
   },
 ];
 
@@ -48,6 +49,9 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { colors, mode, isDark } = useAppTheme();
+  const { configured, isSignedIn, displayName, isProvider, signOut } =
+    useAuth();
+  const { showToast } = useToast();
 
   const tileWidth = Math.min(
     240,
@@ -72,6 +76,14 @@ export default function HomeScreen() {
       "More services coming",
       "Harvester, labour, transport and other services will be added here one by one.",
     );
+  };
+
+  const handleSignOut = () => {
+    signOut()
+      .then(() => showToast("Signed out", "info"))
+      .catch((error: any) =>
+        showToast(error?.message ?? "Could not sign out", "error"),
+      );
   };
 
   return (
@@ -144,6 +156,104 @@ export default function HomeScreen() {
               Road-distance matching
             </Text>
           </View>
+        </View>
+
+        {/* Account + quick links */}
+        <View
+          style={[
+            styles.accountCard,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <View style={styles.accountHeader}>
+            <View
+              style={[
+                styles.accountAvatar,
+                { backgroundColor: colors.primarySoft },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name={isSignedIn ? "account-check-outline" : "account-outline"}
+                size={22}
+                color={colors.primary}
+              />
+            </View>
+            <View style={styles.accountText}>
+              <Text style={[styles.accountName, { color: colors.text }]}>
+                {isSignedIn ? displayName : "Guest"}
+              </Text>
+              <Text style={[styles.accountMeta, { color: colors.textMuted }]}>
+                {isSignedIn
+                  ? "Your lands and booking requests are synced."
+                  : configured
+                    ? "Sign in to save lands and send booking requests."
+                    : "Supabase is not configured. Add the keys to .env."}
+              </Text>
+            </View>
+            {isSignedIn ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Sign out"
+                onPress={handleSignOut}
+                style={[styles.accountAction, { borderColor: colors.border }]}
+              >
+                <Text
+                  style={[
+                    styles.accountActionText,
+                    { color: colors.textMuted },
+                  ]}
+                >
+                  Sign out
+                </Text>
+              </Pressable>
+            ) : configured ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push("/auth")}
+                style={[
+                  styles.accountAction,
+                  {
+                    backgroundColor: colors.primary,
+                    borderColor: colors.primary,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.accountActionText,
+                    { color: colors.onPrimary },
+                  ]}
+                >
+                  Sign in
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+
+          {isSignedIn ? (
+            <View style={styles.accountLinks}>
+              <QuickLink
+                icon="land-plots-marker"
+                label="My lands"
+                onPress={() => router.push("/lands")}
+                colors={colors}
+              />
+              <QuickLink
+                icon="calendar-check-outline"
+                label="My bookings"
+                onPress={() => router.push("/bookings")}
+                colors={colors}
+              />
+              {isProvider ? (
+                <QuickLink
+                  icon="storefront-outline"
+                  label="Provider inbox"
+                  onPress={() => router.push("/provider")}
+                  colors={colors}
+                />
+              ) : null}
+            </View>
+          ) : null}
         </View>
 
         {/* Services */}
@@ -242,20 +352,6 @@ export default function HomeScreen() {
                     <Text style={[styles.stepTitle, { color: colors.text }]}>
                       {step.title}
                     </Text>
-                    {step.soon ? (
-                      <View
-                        style={[
-                          styles.soonBadge,
-                          { backgroundColor: colors.accentSoft },
-                        ]}
-                      >
-                        <Text
-                          style={[styles.soonText, { color: colors.accent }]}
-                        >
-                          SOON
-                        </Text>
-                      </View>
-                    ) : null}
                   </View>
                   <Text style={[styles.stepBody, { color: colors.textMuted }]}>
                     {step.body}
@@ -272,6 +368,38 @@ export default function HomeScreen() {
         </Text>
       </ScrollView>
     </View>
+  );
+}
+
+function QuickLink({
+  icon,
+  label,
+  onPress,
+  colors,
+}: {
+  icon: any;
+  label: string;
+  onPress: () => void;
+  colors: { text: string; border: string; chip: string };
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.quickLink,
+        {
+          backgroundColor: pressed ? colors.chip : "transparent",
+          borderColor: colors.border,
+        },
+      ]}
+    >
+      <MaterialCommunityIcons name={icon} size={16} color={colors.text} />
+      <Text style={[styles.quickLinkText, { color: colors.text }]}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -310,6 +438,41 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: "600",
   },
+  accountCard: {
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 14,
+    marginBottom: 22,
+  },
+  accountHeader: { flexDirection: "row", alignItems: "center", gap: 11 },
+  accountAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  accountText: { flex: 1 },
+  accountName: { fontSize: 15.5, fontWeight: "800" },
+  accountMeta: { fontSize: 11.5, lineHeight: 16, marginTop: 2 },
+  accountAction: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  accountActionText: { fontSize: 11.5, fontWeight: "800" },
+  accountLinks: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
+  quickLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+  },
+  quickLinkText: { fontSize: 11.5, fontWeight: "700" },
   hero: {
     borderRadius: 20,
     padding: 18,
