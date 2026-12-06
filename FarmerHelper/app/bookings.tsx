@@ -57,7 +57,7 @@ export default function BookingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { colors, isDark } = useAppTheme();
-  const { isSignedIn, ready, configured, displayName } = useAuth();
+  const { isSignedIn, ready, configured, displayName, user } = useAuth();
   const { showToast } = useToast();
 
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -75,7 +75,7 @@ export default function BookingsScreen() {
     setLoading(true);
     setError(null);
     try {
-      const rows = await listMyBookings();
+      const rows = await listMyBookings(user?.id);
       setBookings(rows);
 
       const accepted = rows.filter(
@@ -101,7 +101,7 @@ export default function BookingsScreen() {
     } finally {
       setLoading(false);
     }
-  }, [isSignedIn]);
+  }, [isSignedIn, user?.id]);
 
   useFocusEffect(
     useCallback(() => {

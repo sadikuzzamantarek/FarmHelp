@@ -1,7 +1,9 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -20,7 +22,7 @@ type ThemeStorage = {
   setItem: (key: string, value: string) => void;
 };
 
-/** Web keeps the choice across reloads; native has no storage dependency yet. */
+/** Web keeps the choice across reloads synchronously; native loads it below. */
 function getStorage(): ThemeStorage | null {
   try {
     const scope = globalThis as unknown as { localStorage?: ThemeStorage };
@@ -61,6 +63,23 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   const mode: ThemeMode =
     preference ?? (systemScheme === "dark" ? "dark" : "light");
 
+  // Native persistence: restore the saved choice after the first paint.
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((value) => {
+        if (active && (value === "light" || value === "dark")) {
+          setPreference(value);
+        }
+      })
+      .catch(() => {
+        // Storage is best-effort; the toggle still works for this session.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const setMode = useCallback((next: ThemeMode) => {
     setPreference(next);
     try {
@@ -68,6 +87,7 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Storage is best-effort: the toggle still works for this session.
     }
+    AsyncStorage.setItem(STORAGE_KEY, next).catch(() => {});
   }, []);
 
   const toggle = useCallback(() => {

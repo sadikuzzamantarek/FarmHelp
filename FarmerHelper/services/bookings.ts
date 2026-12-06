@@ -124,12 +124,15 @@ export async function createBooking({
   return normalize(data);
 }
 
-export async function listMyBookings(): Promise<Booking[]> {
-  const { data, error } = await client()
+export async function listMyBookings(userId?: string): Promise<Booking[]> {
+  let query = client()
     .from("bookings")
     .select(BOOKING_SELECT)
     .order("created_at", { ascending: false })
     .limit(50);
+  // RLS can also expose the user's provider-side bookings, so filter explicitly.
+  if (userId) query = query.eq("farmer_id", userId);
+  const { data, error } = await query;
   if (error) throw error;
   return (data ?? []).map(normalize);
 }

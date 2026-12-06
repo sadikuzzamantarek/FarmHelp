@@ -54,7 +54,7 @@
 | Per-variety seed prices | 🟡 | `db.geo.json`, `provider_services.seed_varieties`, `utils/geoEngine.js` | 66 providers × 8 varieties; deterministic demo prices |
 | Toast + explicit status disclosure | 🟡 | `contexts/toast.tsx`, map screen | No silent fallback |
 | Skeleton loading + retry | 🟡 | `components/skeleton.tsx`, map route/screen | No blank screens or full-screen spinner |
-| Light/dark theme toggle | 🟡 | `contexts/app-theme.tsx`, `components/theme-toggle.tsx` | Persists on web only |
+| Light/dark theme toggle | ✅ | `contexts/app-theme.tsx`, `components/theme-toggle.tsx` | Persisted on native (AsyncStorage) and web |
 | Supabase offers loaded for markers/fallback | 🟡 | `services/supabase.js`, `services/geoClient.js` | Fixes G-04 |
 | Auth / profiles / roles | 🟡 | `contexts/auth.tsx`, `services/auth.ts`, `app/auth.tsx`, `supabase/migrations/…user_profiles` | Email + password; session persists; live check pending |
 | Saved lands (point + area) | 🟡 | `app/lands.tsx`, `components/land-form-modal.tsx`, `services/lands.ts` | Save from map, reuse, edit, archive |
@@ -99,6 +99,7 @@
 | 2026-12-07 | Added booking requests with a price snapshot, a farmer bookings screen and cancel-before-acceptance | `components/booking-form-modal.tsx`, `services/bookings.ts`, `app/bookings.tsx`, `utils/bookingStatus.ts` | tsc + ESLint + 8 unit tests passed |
 | 2026-12-07 | Added a provider inbox (accept/decline) with RLS ownership and a `booking_contact()` RPC that reveals the phone only after acceptance | `app/provider.tsx`, migration 006, provider detail sheet copy | tsc + ESLint passed; RLS needs a live project |
 | 2026-12-07 | Added Home account card + quick links (My lands, My bookings, Provider inbox) and turned the "book" step from SOON to live | `app/(tabs)/index.tsx` | tsc + ESLint passed |
+| 2026-12-07 | Persisted the light/dark theme on native with AsyncStorage (web keeps localStorage) | `contexts/app-theme.tsx` | tsc + ESLint passed |
 | 2026-12-07 | Added `npm test`, demo account creation and an auth/RLS check script; wrote the Monday demo runbook | `tests/*`, `scripts/create-demo-accounts.js`, `scripts/check-auth.js`, `docs/demo-runbook.md` | `npm test` 17/17 passed; `check-auth` fails fast on the dead project URL |
 
 **Verification commands used this session**
@@ -160,7 +161,7 @@ does not resolve. Follow `docs/demo-runbook.md` on the Android machine.
 
 | ID | Limitation | Impact | Next step |
 |---|---|---|---|
-| UI-01 | Theme choice is not persisted on native (web uses `localStorage`) | App returns to the phone theme after restart | Add `@react-native-async-storage/async-storage` and rebuild the dev client |
+| UI-01 | ✅ Fixed 2026-12-07 — theme choice persists on native via AsyncStorage (web still uses localStorage) | — | — |
 | UI-02 | Simulator screen is still the old light-themed UI | Visible style mismatch when demoing | Reskin after the main flow is stable |
 | UI-03 | The App still contains Expo template components (`explore`, `modal`, themed primitives) | Unused code and duplicate palettes | Remove after the farmer flow replaces them |
 | UI-04 | ✅ Fixed 2026-11-16 — tapping a pin, best card or result row opens provider details | — | — |

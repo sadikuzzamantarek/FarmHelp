@@ -80,7 +80,7 @@
 - [ ] Apply the migrations + seed on a live project (blocked: the `.env` project host no longer resolves).
 - [ ] User verification of the demo slice on the Android dev build (Monday).
 - [ ] Rebuild the road graph (`npm run build-roads` → upload) so road mode works again.
-- [ ] Persist the theme choice on native (AsyncStorage is now installed; wire it up).
+- [x] Persist the theme choice on native (AsyncStorage).
 - [ ] Provider onboarding wizard (FR-14/FR-17A) — next prototype step.
 - [ ] Full booking lifecycle: counter-offer, expiry job, chat, job tracking.
 - [ ] Team review of `docs/doc.md`.
@@ -113,7 +113,7 @@ A farmer opens the Home screen and taps a service tile (tractor, sprayer, or see
 | Language | TypeScript (app shell) + JavaScript (services/utils/scripts) | `tsconfig.json`, `eslint.config.js` |
 | Map | `@maplibre/maplibre-react-native` 11.5 | **Not available in Expo Go**; use `npm run android` |
 | Map style | OpenFreeMap `liberty` (light) / `dark` (dark mode) | Selected in `features/map/map-screen.tsx` from the app theme |
-| Theme | `contexts/app-theme.tsx` + `constants/app-theme.ts` | Manual light/dark toggle; native persistence not added yet |
+| Theme | `contexts/app-theme.tsx` + `constants/app-theme.ts` | Manual light/dark toggle; persisted on native (AsyncStorage) and web |
 | Backend | Supabase (`@supabase/supabase-js`) | Postgres + PostGIS + pgRouting |
 | Local backend | `json-server` on port 3000 | Serves `db.geo.json`; URL hardcoded in `services/api.js` |
 | HTTP | `axios` | 5 s timeout for json-server |
@@ -630,7 +630,7 @@ Payments, real-time fleet tracking, crop advice, government integration, full of
 - **Provider contact is never public.** `providers` has no phone column in the public read shape; `booking_contact(booking_id)` (security definer) returns the owner's profile phone only to the farmer who owns an `Accepted` booking (D-21).
 - **Land area is stored in acres.** The entered unit is presentation only; convert with `utils/units.ts` (bigha is configurable, D-20).
 - **Map styles:** light = OpenFreeMap `liberty`; dark = OpenFreeMap `dark` (verified to exist, no API key).
-- **Theme persistence:** web saves the choice in `localStorage`; native is session-only until AsyncStorage is added.
+- **Theme persistence:** the choice is stored in AsyncStorage on native and `localStorage` on web, and restored on launch. The map style follows the resolved mode.
 - **Expo font style:** in `app.json` → `expo-font`, Android accepts `"style": "normal" | "italic"`. `"regular"` causes AAPT `fontStyle` enum failures in release builds; the generated `android/.../res/font/xml_*.xml` uses `app:fontStyle="normal"`.
 - **Two distance modes, one result shape:** every backend must return `{ best_provider, best_distance_km, best_total_cost_tk, ranked_candidates, dijkstra_time_ms, ranking_time_ms, success, distance_kind }`.
 - **Distance kind is cached:** `_distanceKind` in `services/geoClient.js`; restart the app to re-probe after fixing routing.
