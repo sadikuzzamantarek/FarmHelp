@@ -62,6 +62,7 @@
 | Booking request + price snapshot | 🟡 | `components/booking-form-modal.tsx`, `services/bookings.ts`, migration 006 | Requested → Accepted/Declined/Cancelled |
 | Farmer bookings screen | 🟡 | `app/bookings.tsx` | Status, cancel, contact after acceptance |
 | Provider inbox | 🟡 | `app/provider.tsx` | RLS-owned requests, accept/decline |
+| Provider self-serve (profile/offers/publish) | ⬜ | planned → `docs/next-session.md` §5 | Locked for Tue 8 Dec |
 | Booking status rules | ✅ | `utils/bookingStatus.ts`, `tests/booking-status.test.mjs` | 8 tests |
 | Demo accounts + auth check | 🟡 | `scripts/create-demo-accounts.js`, `scripts/check-auth.js` | Needs a live project to pass |
 | Versioned DB migrations | 🟡 | `supabase/migrations/` | 6 files; apply on a live project |
@@ -101,6 +102,7 @@
 | 2026-12-07 | Added Home account card + quick links (My lands, My bookings, Provider inbox) and turned the "book" step from SOON to live | `app/(tabs)/index.tsx` | tsc + ESLint passed |
 | 2026-12-07 | Persisted the light/dark theme on native with AsyncStorage (web keeps localStorage) | `contexts/app-theme.tsx` | tsc + ESLint passed |
 | 2026-12-07 | Made one-way handling consistent end to end: `oneway=-1` now blocks the forward direction in `build-roads`, `road_distance_km` uses the traversed `agg_cost` (not the forward cost), and `check-roads` asserts road ≥ straight line | `scripts/build-roads.js`, migration 003, `scripts/check-roads.js` | `node --check` + tsc + tests passed; needs a graph rebuild + live check |
+| 2026-12-07 | Prepared the Tue 8 Dec handoff: step-by-step instruction file, one-paste schema bundle and a bundle generator script | `docs/next-session.md`, `supabase/setup-demo.sql`, `scripts/build-schema-bundle.js`, `package.json` | `npm run db:bundle` generated 6 migrations; no app-code changes |
 | 2026-12-07 | Added `npm test`, demo account creation and an auth/RLS check script; wrote the Monday demo runbook | `tests/*`, `scripts/create-demo-accounts.js`, `scripts/check-auth.js`, `docs/demo-runbook.md` | `npm test` 17/17 passed; `check-auth` fails fast on the dead project URL |
 
 **Verification commands used this session**
@@ -173,7 +175,7 @@ does not resolve. Follow `docs/demo-runbook.md` on the Android machine.
 | UI-09 | Provider phone numbers are not in the database | Detail sheet shows "not shared yet" | Add `phone` during provider onboarding (R0.3) |
 | UI-10 | Seed varieties are not yet in the live Supabase project | Until SQL + reseed, the app uses base seed prices and shows a warning | Run the migrations + `npm run seed-supabase` |
 | UI-11 | Live auth/RLS is unverified; the `.env` project host does not resolve | Sign-in cannot work until a project is created/reactivated | Follow `docs/demo-runbook.md` §1–3 |
-| UI-12 | Provider accounts are linked by a script, not an onboarding wizard | Providers cannot self-serve yet | FR-14/FR-17A next |
+| UI-12 | Provider accounts are linked by a script, not an onboarding wizard | Providers cannot self-serve yet | Implement the locked scope in `docs/next-session.md` §5 (Tue 8 Dec) |
 | UI-13 | Booking is a demo slice (no counter-offer, expiry job, chat, job tracking, ratings) | Not the full FR-09 lifecycle | Extend after Monday verification |
 | UI-14 | Saved lands have no polygon, marks, photos or crop history | FR-19 is only partly met | Add after the booking demo is stable |
 | UI-15 | Road data is absent locally (git-ignored) | Road mode falls back to Haversine until rebuilt | `npm run build-roads` → `upload-roads` |
@@ -183,14 +185,18 @@ does not resolve. Follow `docs/demo-runbook.md` on the Android machine.
 
 ## 6. Next actions (recommended order)
 
+**Follow `docs/next-session.md` — it is the step-by-step version of this list.**
+
 1. **Create/reactivate the Supabase project** and update `.env` (the current host does not resolve).
-2. **Apply the 6 migrations** in order, then `npm run seed-supabase` and `npm run create-demo-accounts`.
+2. **Apply the schema in one paste**: `npm run db:bundle` → paste `supabase/setup-demo.sql` into the SQL editor; then `npm run seed-supabase` and `npm run create-demo-accounts`.
 3. **Prove auth from the terminal**: `npm run check-auth -- --email farmer.demo@farmhelper.test --password "FarmDemo123!"` (then the provider account).
 4. **Rebuild the app** (`npm install` → `npx expo prebuild --platform android` → `npm run android`) and run the device script in `docs/demo-runbook.md` §5.
-5. **Rebuild the road graph** (`npm run build-roads` → upload → `check-roads`) and confirm one-way routing + road ≥ straight line.
-6. Fix any layout issues found on 360×640 and on a large screen.
-7. **Provider onboarding wizard** (FR-14/FR-17A): profile, hub, offers, availability — the next prototype step.
-8. Then extend booking: counter-offer, expiry job, chat, job tracking; add GPS (`expo-location`) and the offline cache.
+5. **Implement provider self-serve** (locked scope, `docs/next-session.md` §5): profile + offers + publish + availability + “Become a provider”.
+6. **Run the provider-flow test script** (`docs/next-session.md` §6) and record the results.
+7. **Stretch only if green**: thin job tracking (accept → job → complete → farmer confirm).
+8. **Rebuild the road graph** (`npm run build-roads` → upload → `check-roads`) and confirm one-way routing + road ≥ straight line.
+9. Fix any layout issues found on 360×640 and on a large screen.
+10. Then extend booking: counter-offer, expiry job, chat, ratings; add GPS (`expo-location`) and the offline cache.
 
 ---
 
@@ -213,3 +219,4 @@ does not resolve. Follow `docs/demo-runbook.md` on the Android machine.
 |---|---|
 | 2026-11-16 | Created this tracker; recorded the tile-first Home + service-filtered Map + light/dark theme session |
 | 2026-12-07 | Recorded the demo slice: migrations, email/password auth, saved lands, booking request, farmer bookings, provider inbox, tests, demo runbook |
+| 2026-12-07 | Added the 8 Dec instruction file (`docs/next-session.md`), one-paste schema bundle, and locked the provider self-serve scope |

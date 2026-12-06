@@ -25,7 +25,11 @@
 
 ## 1. Apply the schema (in this order)
 
-Run each file in **Supabase → SQL Editor**, in order. They are idempotent.
+**Fastest path:** `npm run db:bundle`, then paste the whole of
+`supabase/setup-demo.sql` into the SQL editor once. It contains the six
+migrations below in order and is idempotent.
+
+Otherwise run each file in **Supabase → SQL Editor**, in order:
 
 | # | File | Adds |
 |---|---|---|

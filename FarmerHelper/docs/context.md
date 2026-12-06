@@ -42,13 +42,27 @@
 |---|---|
 | Date | 2026-12-07 |
 | Branch | `feat/r02-demo-booking` |
-| Current focus | Demo-first booking slice on top of R0.2: email/password auth, saved lands, booking request, provider inbox |
-| Code changes this session | Added versioned Supabase migrations (core + routing + profiles + lands + bookings); fixed pgRouting to `directed := true` with real `reverse_cost`, fixed `oneway=-1` in the builder and the traversed-cost calculation; auth context with AsyncStorage session persistence; auth screen; saved lands (map save + list/edit/use); booking request sheet with price snapshot; farmer bookings screen with contact-after-acceptance; provider inbox (accept/decline); Home account card + quick links; native theme persistence; unit + booking-status tests; demo-account and auth-check scripts |
-| Files created | `supabase/migrations/*` (6 files), `contexts/auth.tsx`, `services/auth.ts`, `services/lands.ts`, `services/bookings.ts`, `utils/units.ts`, `utils/bookingStatus.ts`, `components/land-form-modal.tsx`, `components/booking-form-modal.tsx`, `app/auth.tsx`, `app/lands.tsx`, `app/bookings.tsx`, `app/provider.tsx`, `scripts/create-demo-accounts.js`, `scripts/check-auth.js`, `tests/units.test.mjs`, `tests/booking-status.test.mjs`, `docs/demo-runbook.md` |
+| Current focus | Handoff for Tue 8 Dec on the main machine: verify the demo slice, then implement provider self-serve (one-screen profile + offer + publish) |
+| Code changes this session | Docs/handoff only: added `docs/next-session.md`, generated `supabase/setup-demo.sql` from the 6 migrations, added `scripts/build-schema-bundle.js` + `npm run db:bundle`, and locked the 8 Dec provider scope. No app-code changes in this session. |
+| Files created | `supabase/migrations/*` (6 files), `supabase/setup-demo.sql` (generated), `contexts/auth.tsx`, `services/auth.ts`, `services/lands.ts`, `services/bookings.ts`, `utils/units.ts`, `utils/bookingStatus.ts`, `components/land-form-modal.tsx`, `components/booking-form-modal.tsx`, `app/auth.tsx`, `app/lands.tsx`, `app/bookings.tsx`, `app/provider.tsx`, `scripts/create-demo-accounts.js`, `scripts/check-auth.js`, `scripts/build-schema-bundle.js`, `tests/units.test.mjs`, `tests/booking-status.test.mjs`, `docs/demo-runbook.md`, `docs/next-session.md` |
 | Files edited | `app/_layout.tsx`, `app/(tabs)/index.tsx`, `features/map/map-screen.tsx`, `features/map/provider-details.tsx`, `contexts/app-theme.tsx`, `services/supabase.js`, `package.json`, `scripts/build-roads.js`, `scripts/check-roads.js`, `supabase/schema.sql`, `supabase/routing-schema.sql` |
 | Verification | `npx tsc --noEmit` passed; ESLint on all changed files passed; `npm test` 17/17 passed; `npm run check-auth` fails fast with a clear message because the configured project host does not resolve. **No device/build was run.** |
-| Known blocker | The `.env` project URL (`kodsqtpchprbxupbobsu.supabase.co`) does **not resolve**, so live auth/RLS is unverified. Create/reactivate a Supabase project, apply the 6 migrations, seed, and run `npm run check-auth`. Road data is also missing locally (git-ignored) until `npm run build-roads`. |
-| Next recommended action | Follow `docs/demo-runbook.md` §1–3 on the Android machine, then run the §5 device script and record results in `docs/progress.md` |
+| Known blocker | The `.env` project URL (`kodsqtpchprbxupbobsu.supabase.co`) does **not resolve**, so live auth/RLS is unverified. Create/reactivate a Supabase project, apply `supabase/setup-demo.sql`, seed, and run `npm run check-auth`. Road data is also missing locally (git-ignored) until `npm run build-roads`. |
+| Next recommended action | Follow `docs/next-session.md` step by step on the main machine (setup → verify → provider self-serve), then record results in `docs/progress.md` |
+
+### Next session scope (locked 2026-12-08)
+
+Target: the main Android machine, one day. Full instructions live in
+`docs/next-session.md`.
+
+| Tier | Scope |
+|---|---|
+| **Must** | Provider profile fields + `published` + generated id + owner RLS; public read hides drafts; one-screen “Become a provider” form (business + hub + one offer + publish); workspace **Inbox · Offers · Profile**; availability toggle; new provider appears in farmer matches; unit tests; docs |
+| **Stretch** | Draft/resume (the draft row is created first anyway); thin job tracking (accept → job → complete → farmer confirm) |
+| **Not now** | Multi-step wizard, equipment, chat/push, ratings, document verification, counter-offer, FR-18 |
+
+Key design decisions locked: single hub on `providers` (reuse `lat/lng`),
+`unverified (demo)` badge, all three services, one offer per service (existing PK).
 
 ### Work in progress
 
@@ -77,11 +91,12 @@
 - [x] Provider inbox: accept/decline requests with RLS ownership.
 - [x] Add unit + booking-status tests (`npm test`, 17 passing).
 - [x] Add demo account + auth check scripts and the demo runbook.
+- [x] Prepare the 8 Dec handoff: `docs/next-session.md`, `supabase/setup-demo.sql`, `npm run db:bundle`.
 - [ ] Apply the migrations + seed on a live project (blocked: the `.env` project host no longer resolves).
-- [ ] User verification of the demo slice on the Android dev build (Monday).
+- [ ] User verification of the demo slice and the provider self-serve flow on the main Android machine (Tue 8 Dec).
 - [ ] Rebuild the road graph (`npm run build-roads` → upload) so road mode works again.
 - [x] Persist the theme choice on native (AsyncStorage).
-- [ ] Provider onboarding wizard (FR-14/FR-17A) — next prototype step.
+- [ ] Provider self-serve prototype (FR-14/FR-17A): one-screen profile + offer + publish — steps in `docs/next-session.md` §5.
 - [ ] Full booking lifecycle: counter-offer, expiry job, chat, job tracking.
 - [ ] Team review of `docs/doc.md`.
 - [ ] Rebaseline the schedule in `doc.md` §9.2.
@@ -196,6 +211,7 @@ FarmerHelper/
 │   ├── seed-supabase.js          # db.geo.json → providers/provider_services
 │   ├── create-demo-accounts.js   # demo farmer/provider logins + provider link
 │   ├── check-auth.js             # terminal auth + RLS smoke test
+│   ├── build-schema-bundle.js    # migrations → supabase/setup-demo.sql
 │   ├── preview-match.js          # CLI ranking scenarios
 │   ├── build-preview.js          # Static Leaflet preview
 │   └── .cache/                   # OSM PBF cache (git-ignored)
@@ -225,7 +241,9 @@ FarmerHelper/
 - `supabase/migrations/` — the source of truth for the schema
 - `tests/` — `node --test` unit tests
 - `scripts/create-demo-accounts.js`, `scripts/check-auth.js`
-- `docs/demo-runbook.md`
+- `docs/demo-runbook.md`, `docs/next-session.md`
+- `supabase/setup-demo.sql` (generated, one-paste setup)
+- `scripts/build-schema-bundle.js` (`npm run db:bundle`)
 
 ### Task → file quick lookup
 
@@ -257,6 +275,8 @@ FarmerHelper/
 | Create demo logins / link a provider | `scripts/create-demo-accounts.js` |
 | Verify auth/RLS from the terminal | `scripts/check-auth.js` |
 | Run the Monday demo | `docs/demo-runbook.md` |
+| Execute the next session step by step | `docs/next-session.md` |
+| Set up a fresh database in one paste | `npm run db:bundle` → `supabase/setup-demo.sql` |
 | Change a Supabase RPC call | `services/supabase.js` |
 | Change distance or score math | `utils/geoEngine.js` |
 | Change DB tables or Haversine RPC | `supabase/migrations/` (new file) |
@@ -698,6 +718,7 @@ Add new decisions here (and to `doc.md` §12 if requirements change).
 | 2026-11-16 | 0.5 | Seed varieties end-to-end: seed catalogue page, in-map picker, 8 per-variety prices for 66 providers, `provider_services.seed_varieties`, variety-aware ranking and provider detail prices; added `add-seed-varieties` script | AI draft for Sadik |
 | 2026-11-16 | 0.6 | Fixed Android release build: `expo-font` `style: "regular"` is invalid (AAPT fontStyle enum); changed `app.json` to `"normal"` and patched the generated `xml_bangla_font.xml`. `:app:processReleaseResources` now passes | AI draft for Sadik |
 | 2026-12-07 | 0.7 | R0.2 demo slice: 6 versioned migrations (incl. pgRouting `directed := true` fix), email/password auth with persisted session, saved lands MVP, booking request + provider inbox with price snapshots and RLS, unit/status tests, demo-account + auth-check scripts, demo runbook. Live auth blocked by an unreachable project host | AI implementation for Sadik |
+| 2026-12-07 | 0.8 | Locked the Tue 8 Dec provider self-serve scope; added `docs/next-session.md` (step-by-step handoff), generated `supabase/setup-demo.sql`, added `npm run db:bundle`. No app-code changes | AI draft for Sadik |
 
 ---
 
