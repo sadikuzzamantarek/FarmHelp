@@ -1,3 +1,6 @@
+-- ⚠️ SUPERSEDED 2026-12-07 — do not apply. Use supabase/migrations/ instead.
+-- The migration also fixes one-way handling (directed := true) and the
+-- road-distance cost calculation. This file is kept for history only.
 -- ============================================================
 -- pgRouting: REAL ROAD NETWORK matching (Rangpur, Bangladesh)
 -- ============================================================

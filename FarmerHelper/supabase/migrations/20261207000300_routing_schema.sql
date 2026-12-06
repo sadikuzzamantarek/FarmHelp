@@ -75,14 +75,17 @@ begin
   if s is null or t is null then
     return -1;
   end if;
+  if s = t then
+    return 0;
+  end if;
 
   -- directed := true + reverse_cost keeps one-way streets one-way.
+  -- max(agg_cost) is the traversed cost (reverse legs included); summing
+  -- road_edges.cost would be wrong when the path uses an edge backwards.
   execute format(
-    'select coalesce(sum(ed.cost), -1) from %I.pgr_dijkstra('
-    || '''select id, source, target, cost, reverse_cost from road_edges'''
-    || ', %s::bigint, %s::bigint, true) sp '
-    || 'join public.road_edges ed on ed.id = sp.edge '
-    || 'where sp.edge <> -1',
+    'select coalesce(max(sp.agg_cost), -1) from %I.pgr_dijkstra('
+    || '''select id, source, target, cost, reverse_cost from public.road_edges'''
+    || ', %s::bigint, %s::bigint, true) sp',
     pgr_schema, s, t
   ) into d;
   return d;

@@ -247,8 +247,9 @@ function buildGraph(elements) {
   let edgeId = 1;
   let totalKm = 0;
   for (const way of ways) {
-    const rc = reverseCostFor(way.tags.oneway);
-    const onewayBackward = way.tags.oneway === "-1";
+    const forwardBlocked = way.tags.oneway === "-1";
+    const backwardBlocked =
+      !forwardBlocked && reverseCostFor(way.tags.oneway) < 0;
     for (let i = 0; i + 1 < way.refs.length; i++) {
       const a = nodes.get(way.refs[i]);
       const b = nodes.get(way.refs[i + 1]);
@@ -259,13 +260,13 @@ function buildGraph(elements) {
       const tgt = vidFor(way.refs[i + 1]);
       if (src === tgt) continue;
       const cost = Math.round(km * 1e5) / 1e5;
-      const reverse = onewayBackward ? cost : rc;
       edges.push({
         id: edgeId++,
         source: src,
         target: tgt,
-        cost,
-        reverse_cost: reverse < 0 ? -1 : cost,
+        // pgRouting treats a negative cost as "no edge" in that direction.
+        cost: forwardBlocked ? -1 : cost,
+        reverse_cost: backwardBlocked ? -1 : cost,
         geom: `LINESTRING(${a.lng} ${a.lat},${b.lng} ${b.lat})`,
       });
       totalKm += km;

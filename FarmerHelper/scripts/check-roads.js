@@ -64,4 +64,36 @@ const supabase = createClient(env.EXPO_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE
   for (const r of rows.slice(0, 5)) {
     console.log(`   ${r.name.padEnd(13)} ${r.distance_km.toFixed(2).padStart(6)} km  ${r.price} Tk`);
   }
+
+  // 3) Sanity: road distance must not be shorter than the straight line.
+  const { data: straightRows, error: e3 } = await supabase.rpc("nearby_providers", {
+    p_lat: center.lat,
+    p_lng: center.lng,
+    p_radius_km: 18,
+    p_service: "tractor",
+  });
+  if (e3) {
+    console.warn(`⚠ Could not compare straight-line distances: ${e3.message}`);
+    return;
+  }
+  const straightByName = new Map(
+    (straightRows ?? []).map((r) => [r.name, r.distance_km]),
+  );
+  let checked = 0;
+  let violations = 0;
+  for (const r of rows) {
+    const straight = straightByName.get(r.name);
+    if (straight == null) continue;
+    checked += 1;
+    if (r.distance_km < straight * 0.99) {
+      violations += 1;
+      console.log(
+        `   ⚠ road < straight: ${r.name} ${r.distance_km.toFixed(2)} vs ${straight.toFixed(2)} km`,
+      );
+    }
+  }
+  console.log(
+    `✅ road ≥ straight check: ${checked - violations}/${checked} providers` +
+      (violations ? " (investigate the ⚠ rows)" : ""),
+  );
 })();

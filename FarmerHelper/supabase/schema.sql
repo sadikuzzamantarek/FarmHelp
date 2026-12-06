@@ -1,3 +1,5 @@
+-- ⚠️ SUPERSEDED 2026-12-07 — do not apply. Use supabase/migrations/ instead.
+-- Kept for history/reference only.
 -- FarmMatch production schema (Supabase / Postgres + PostGIS)
 -- Run this in the Supabase SQL editor. Prerequisite: PostGIS extension,
 -- which Supabase projects enable via Database > Extensions.

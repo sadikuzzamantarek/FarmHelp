@@ -100,6 +100,7 @@
 | 2026-12-07 | Added a provider inbox (accept/decline) with RLS ownership and a `booking_contact()` RPC that reveals the phone only after acceptance | `app/provider.tsx`, migration 006, provider detail sheet copy | tsc + ESLint passed; RLS needs a live project |
 | 2026-12-07 | Added Home account card + quick links (My lands, My bookings, Provider inbox) and turned the "book" step from SOON to live | `app/(tabs)/index.tsx` | tsc + ESLint passed |
 | 2026-12-07 | Persisted the light/dark theme on native with AsyncStorage (web keeps localStorage) | `contexts/app-theme.tsx` | tsc + ESLint passed |
+| 2026-12-07 | Made one-way handling consistent end to end: `oneway=-1` now blocks the forward direction in `build-roads`, `road_distance_km` uses the traversed `agg_cost` (not the forward cost), and `check-roads` asserts road ≥ straight line | `scripts/build-roads.js`, migration 003, `scripts/check-roads.js` | `node --check` + tsc + tests passed; needs a graph rebuild + live check |
 | 2026-12-07 | Added `npm test`, demo account creation and an auth/RLS check script; wrote the Monday demo runbook | `tests/*`, `scripts/create-demo-accounts.js`, `scripts/check-auth.js`, `docs/demo-runbook.md` | `npm test` 17/17 passed; `check-auth` fails fast on the dead project URL |
 
 **Verification commands used this session**
