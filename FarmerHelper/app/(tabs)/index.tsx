@@ -49,7 +49,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { colors, mode, isDark } = useAppTheme();
-  const { configured, isSignedIn, displayName, isProvider, signOut } =
+  const { configured, isSignedIn, displayName, providerLink, signOut } =
     useAuth();
   const { showToast } = useToast();
 
@@ -244,14 +244,28 @@ export default function HomeScreen() {
                 onPress={() => router.push("/bookings")}
                 colors={colors}
               />
-              {isProvider ? (
+              {!providerLink ? (
+                <QuickLink
+                  icon="storefront-plus-outline"
+                  label="Become a provider"
+                  onPress={() => router.push("/provider/become")}
+                  colors={colors}
+                />
+              ) : providerLink.published === false ? (
+                <QuickLink
+                  icon="storefront-edit-outline"
+                  label="Finish provider setup"
+                  onPress={() => router.push("/provider/become")}
+                  colors={colors}
+                />
+              ) : (
                 <QuickLink
                   icon="storefront-outline"
-                  label="Provider inbox"
+                  label="Provider workspace"
                   onPress={() => router.push("/provider")}
                   colors={colors}
                 />
-              ) : null}
+              )}
             </View>
           ) : null}
         </View>

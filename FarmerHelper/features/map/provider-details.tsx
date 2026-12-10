@@ -71,6 +71,12 @@ export function ProviderDetails({
   const phone: string | null =
     provider?.phone ?? provider?.contact_phone ?? provider?.phone_number ?? null;
 
+  // Seeded rows use the `Provider_N` id; self-served rows get a uuid.
+  const isSeeded =
+    typeof providerId === "string" && providerId.startsWith("Provider_");
+  const yearsExperience =
+    provider?.years_experience == null ? null : Number(provider.years_experience);
+
   const callProvider = () => {
     if (!phone) return;
     Linking.openURL(`tel:${phone}`).catch(() =>
@@ -129,16 +135,30 @@ export function ProviderDetails({
                   {provider?.name ?? "Provider details"}
                 </Text>
                 <View style={styles.badgeRow}>
+                  {isSeeded ? (
+                    <View
+                      style={[
+                        styles.demoBadge,
+                        { backgroundColor: colors.accentSoft },
+                      ]}
+                    >
+                      <Text
+                        style={[styles.demoBadgeText, { color: colors.accent }]}
+                      >
+                        DEMO PROVIDER
+                      </Text>
+                    </View>
+                  ) : null}
                   <View
-                    style={[
-                      styles.demoBadge,
-                      { backgroundColor: colors.accentSoft },
-                    ]}
+                    style={[styles.demoBadge, { backgroundColor: colors.chip }]}
                   >
                     <Text
-                      style={[styles.demoBadgeText, { color: colors.accent }]}
+                      style={[
+                        styles.demoBadgeText,
+                        { color: colors.textMuted },
+                      ]}
                     >
-                      DEMO PROVIDER
+                      UNVERIFIED (DEMO)
                     </Text>
                   </View>
                   {providerId ? (
@@ -163,6 +183,31 @@ export function ProviderDetails({
                 />
               </Pressable>
             </View>
+
+            {provider?.description ? (
+              <Text style={[styles.description, { color: colors.textMuted }]}>
+                {provider.description}
+              </Text>
+            ) : null}
+
+            {provider?.address || yearsExperience != null ? (
+              <View style={styles.metaRow}>
+                {provider?.address ? (
+                  <Meta
+                    icon="map-marker-outline"
+                    text={String(provider.address)}
+                    colors={colors}
+                  />
+                ) : null}
+                {yearsExperience != null ? (
+                  <Meta
+                    icon="briefcase-check-outline"
+                    text={`${yearsExperience} yr${yearsExperience === 1 ? "" : "s"} experience`}
+                    colors={colors}
+                  />
+                ) : null}
+              </View>
+            ) : null}
 
             <View style={styles.statsRow}>
               <Stat
@@ -421,8 +466,9 @@ export function ProviderDetails({
             )}
 
             <Text style={[styles.disclaimer, { color: colors.textMuted }]}>
-              This is a synthetic test record for the FarmHelper demo. It is not
-              a real business.
+              {isSeeded
+                ? "This is a synthetic test record for the FarmHelper demo. It is not a real business."
+                : "Created in the demo app. The provider is not verified yet."}
             </Text>
 
             {onRequestBooking ? (
@@ -470,6 +516,25 @@ export function ProviderDetails({
         </View>
       </View>
     </Modal>
+  );
+}
+
+function Meta({
+  icon,
+  text,
+  colors,
+}: {
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
+  text: string;
+  colors: ReturnType<typeof useAppTheme>["colors"];
+}) {
+  return (
+    <View style={styles.meta}>
+      <MaterialCommunityIcons name={icon} size={13} color={colors.textMuted} />
+      <Text style={[styles.metaText, { color: colors.textMuted }]} numberOfLines={2}>
+        {text}
+      </Text>
+    </View>
   );
 }
 
@@ -562,6 +627,28 @@ const styles = StyleSheet.create({
   providerId: {
     fontSize: 10.5,
     fontWeight: "600",
+  },
+  description: {
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 14,
+  },
+  metaRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    marginTop: 10,
+  },
+  meta: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 4,
+    flexShrink: 1,
+  },
+  metaText: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    flexShrink: 1,
   },
   closeButton: {
     width: 36,

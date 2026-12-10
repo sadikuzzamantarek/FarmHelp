@@ -156,6 +156,65 @@ export default function ProviderInboxScreen() {
           </View>
         </View>
 
+        {providerLink ? (
+          <View style={styles.workspaceRow}>
+            <WorkspaceChip
+              icon="inbox-outline"
+              label="Inbox"
+              active
+              onPress={() => void load()}
+              colors={colors}
+            />
+            <WorkspaceChip
+              icon="tag-outline"
+              label="Offers"
+              onPress={() => router.push("/provider/offers")}
+              colors={colors}
+            />
+            <WorkspaceChip
+              icon="account-edit-outline"
+              label="Profile"
+              onPress={() => router.push("/provider/profile")}
+              colors={colors}
+            />
+          </View>
+        ) : null}
+
+        {providerLink && providerLink.published === false ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Finish provider setup"
+            onPress={() => router.push("/provider/become")}
+            style={({ pressed }) => [
+              styles.draftCard,
+              {
+                backgroundColor: colors.accentSoft,
+                borderColor: withAlpha(colors.accent, 0.4),
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="eye-off-outline"
+              size={20}
+              color={colors.accent}
+            />
+            <View style={styles.draftText}>
+              <Text style={[styles.draftTitle, { color: colors.text }]}>
+                Draft — not visible to farmers
+              </Text>
+              <Text style={[styles.draftBody, { color: colors.textMuted }]}>
+                Finish the profile and publish to appear in matches.
+              </Text>
+            </View>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={20}
+              color={colors.textMuted}
+            />
+          </Pressable>
+        ) : null}
+
         {!ready || (loading && providerLink) ? (
           <View style={styles.list}>
             <Skeleton height={120} radius={16} />
@@ -176,15 +235,11 @@ export default function ProviderInboxScreen() {
           />
         ) : !providerLink ? (
           <Notice
-            icon="store-alert-outline"
-            title="This account does not own a provider"
-            body={
-              "Run `npm run seed-supabase` and `node scripts/create-demo-accounts.js`, " +
-              "or link a provider row's owner_id to this account. The inbox only reads " +
-              "bookings for a provider you own."
-            }
-            actionLabel="Back"
-            onAction={() => router.back()}
+            icon="storefront-plus-outline"
+            title="Become a provider"
+            body="Create a provider profile, publish one offer, and this inbox starts receiving farmer requests."
+            actionLabel="Become a provider"
+            onAction={() => router.push("/provider/become")}
             colors={colors}
           />
         ) : error ? (
@@ -397,6 +452,51 @@ function Fact({
   );
 }
 
+function WorkspaceChip({
+  icon,
+  label,
+  active = false,
+  onPress,
+  colors,
+}: {
+  icon: any;
+  label: string;
+  active?: boolean;
+  onPress: () => void;
+  colors: ReturnType<typeof useAppTheme>["colors"];
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.workspaceChip,
+        {
+          backgroundColor: active ? colors.primary : colors.surface,
+          borderColor: active ? colors.primary : colors.border,
+          opacity: pressed ? 0.85 : 1,
+        },
+      ]}
+    >
+      <MaterialCommunityIcons
+        name={icon}
+        size={15}
+        color={active ? colors.onPrimary : colors.text}
+      />
+      <Text
+        style={[
+          styles.workspaceChipText,
+          { color: active ? colors.onPrimary : colors.text },
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 function Notice({
   icon,
   title,
@@ -462,6 +562,29 @@ const styles = StyleSheet.create({
   headerText: { flex: 1 },
   title: { fontSize: 22, fontWeight: "800" },
   subtitle: { fontSize: 12.5, marginTop: 2, lineHeight: 17 },
+  workspaceRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 14 },
+  workspaceChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  workspaceChipText: { fontSize: 11.5, fontWeight: "800" },
+  draftCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 14,
+  },
+  draftText: { flex: 1 },
+  draftTitle: { fontSize: 13, fontWeight: "800" },
+  draftBody: { fontSize: 11.5, lineHeight: 16, marginTop: 2 },
   list: { gap: 12 },
   card: { borderWidth: 1, borderRadius: 16, padding: 14 },
   cardTop: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
