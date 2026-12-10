@@ -71,9 +71,15 @@ export function ProviderDetails({
   const phone: string | null =
     provider?.phone ?? provider?.contact_phone ?? provider?.phone_number ?? null;
 
+  // The map keys providers by display name (seeded rows use the id as the
+  // name), so the real database id must come from the provider object. Booking
+  // and the ID label both need the id, never the map key.
+  const resolvedProviderId: string | null = provider?.id ?? providerId;
+
   // Seeded rows use the `Provider_N` id; self-served rows get a uuid.
   const isSeeded =
-    typeof providerId === "string" && providerId.startsWith("Provider_");
+    typeof resolvedProviderId === "string" &&
+    resolvedProviderId.startsWith("Provider_");
   const yearsExperience =
     provider?.years_experience == null ? null : Number(provider.years_experience);
 
@@ -161,9 +167,9 @@ export function ProviderDetails({
                       UNVERIFIED (DEMO)
                     </Text>
                   </View>
-                  {providerId ? (
+                  {resolvedProviderId ? (
                     <Text style={[styles.providerId, { color: colors.textMuted }]}>
-                      ID {providerId}
+                      ID {resolvedProviderId}
                     </Text>
                   ) : null}
                 </View>
@@ -475,7 +481,9 @@ export function ProviderDetails({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Request booking from ${provider?.name ?? "provider"}`}
-                onPress={() => providerId && onRequestBooking(providerId)}
+                onPress={() =>
+                  resolvedProviderId && onRequestBooking(resolvedProviderId)
+                }
                 style={({ pressed }) => [
                   styles.bookButton,
                   {

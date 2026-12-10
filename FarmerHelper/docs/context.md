@@ -44,8 +44,8 @@
 | Branch | `feat/r03-provider-selfserve` (off `master` @ `3be50f0`) |
 | Current focus | R0.3a provider self-serve (FR-14 MVP) — **code complete, migration pending on the live DB** |
 | Code changes this session | Migration 007, `services/provider.ts`, `components/form-field.tsx`, `app/provider/{_layout,become,profile,offers}.tsx`, provider read shapes + draft filtering, Home “Become a provider” CTA, “Unverified (demo)” chip + description on the provider sheet, validation + 10 tests, docs. Follow-up fix: offer upsert became read-then-write (PostgREST upsert tried to UPDATE the PK columns), and provider lookup/creation is now duplicate-safe. |
-| Verification | `npx tsc --noEmit` clean; ESLint clean; `npm test` **27/27**. Migration 007 applied to the live project. **On the emulator (Pixel 6a):** farmer login → “Finish provider setup” → publish “Sadik Machinery” (tractor Tk 1500/acre) → workspace opens → Offers shows the offer, availability toggle flips the DB flag both ways → Home shows “Provider workspace”. Server checks: published provider appears in `nearby_providers` as `anon`; setting `published = false` removes it (draft RLS proven); `Provider_0` and the booking flow untouched. |
-| Known blocker | None. Follow-ups: no DB-level unique constraint on `providers.owner_id` yet (client-side guard only — G-27), and self-served seed offers have no per-variety prices (G-26). |
+| Verification | `npx tsc --noEmit` clean; ESLint clean; `npm test` **27/27**. Migration 007 applied. **Emulator (Pixel 6a), full loop:** farmer login → “Finish provider setup” → publish “Sadik Machinery” (tractor Tk 1500/acre) → workspace → Offers toggles availability both ways in the DB → Home shows “Provider workspace” → match with budget 10000 lists 55 providers → centre pin opens the sheet with description, address, 5 yrs, “UNVERIFIED (DEMO)” chip, Tk 1500/acre → **Request booking → Send request created a `Requested` booking with the provider UUID (7500 Tk)** (test row deleted after the check). Server: published provider appears in `nearby_providers` as `anon`; unpublished draft disappears. |
+| Known blocker | None. Follow-ups: G-26 (no per-variety seed prices for app-created offers), G-27 (no DB-level unique `owner_id`). |
 | Next recommended action | Commit/push the fix → merge `feat/r03-provider-selfserve` to `master` and tag `r0.3a` → start R0.3b (thin job tracking or the booking thread). |
 
 ### Next session scope (locked 2026-12-08)
@@ -98,7 +98,8 @@ Key design decisions locked: single hub on `providers` (reuse `lat/lng`),
 - [x] Persist the theme choice on native (AsyncStorage).
 - [x] Provider self-serve prototype (FR-14/FR-17A): one-screen profile + offer + publish — implemented and verified on the emulator (2026-12-10)
 - [x] Apply migration 007 to the live DB and run the provider publish/offers/availability flow on the emulator
-- [ ] Farmer-side check: a match shows the new provider card with description + “Unverified (demo)” (data verified via RPC; sheet tap not exercised yet).
+- [x] Farmer-side check: the new provider’s sheet shows description, address, experience and “Unverified (demo)”; a booking request was created with the provider UUID and then deleted (test row)
+- [ ] Optional: provider-side inbox screenshot for the app-created provider (query path already covered by `Provider_0`).
 - [ ] Full booking lifecycle: counter-offer, expiry job, chat, job tracking.
 - [ ] Team review of `docs/doc.md`.
 - [ ] Rebaseline the schedule in `doc.md` §9.2.
@@ -656,6 +657,7 @@ Payments, real-time fleet tracking, crop advice, government integration, full of
 - **One provider per account is enforced in the app, not the DB.** `fetchProviderByOwner` orders by `created_at` + `limit 1`, and `/provider/become` re-reads before inserting (G-27).
 - **Seed IDs are duplicated deliberately:** `constants/seeds.ts` (UI) and `scripts/lib/seed-varieties.js` (data generation) must list the same 8 IDs. `provider_services.seed_varieties` uses the same JSON keys.
 - **Provider self-serve (R0.3a):** one provider row per account (`providers.owner_id`), `published` on the row, one offer per service. New rows get a generated text id and start `published = false`.
+- **The `providers` map is keyed by display name, not id.** Seeded rows use the id as the name, which hid this for a long time. Anything that writes to the database (booking, offers) must use `provider.id`; `features/map/provider-details.tsx` resolves it from the row, and `map-screen` accepts either key or id for lookups.
 - **Drafts are hidden by RLS, not by app code.** `nearby_providers*` run as the caller, so “public read providers” (`published = true or owner_id = auth.uid()`) filters drafts during matching. `services/geoClient.js` also drops `published === false` rows so an owner's draft never becomes a farmer pin.
 - **Never send `id`, `owner_id`, or `published` on provider insert.** `id` is defaulted, `owner_id` defaults to `auth.uid()`, and the insert policy forces `published = false`.
 - **Revoke before column grants.** Supabase's default table grants make column grants a no-op otherwise (migration 007 does this for `providers` and `provider_services`).
@@ -748,6 +750,7 @@ Add new decisions here (and to `doc.md` §12 if requirements change).
 | 2026-12-10 | 0.9 | Live Supabase project migrated with `setup-demo.sql` and verified: demo logins created, `check-auth` passes for farmer and provider, both distance RPCs return 200 (road 1.78 km vs Haversine 1.59 km), graph already uploaded. R0.2 fast-forwarded into `master`, pushed, tagged `r0.2-demo`; branch `feat/r03-provider-selfserve` created. Closed G-20/G-23/G-24. Noted email confirmation is still ON in the dev project | AI for Sadik, device check by Sadik |
 | 2026-12-10 | 1.0 | R0.3a provider self-serve code: migration 007 (profile columns, publish state, owner RLS + column grants, offer extras), `services/provider.ts`, `app/provider/{index,become,profile,offers}.tsx` + layout, Home CTA (Become/Finish/Workspace), draft filtering, provider sheet description + “Unverified (demo)”, form validation + 10 tests (27 total). `tsc`/ESLint clean; emulator shows the new flow. Migration 007 still to be applied before publish can be tested | AI for Sadik |
 | 2026-12-10 | 1.1 | Migration 007 applied; publish failed with “permission denied” because PostgREST `upsert` rewrites the PK columns. Fixed by read-then-write in `upsertOffer`, made provider lookup duplicate-safe, cleaned 4 empty duplicate drafts. Verified on the emulator: publish (Sadik Machinery, tractor Tk 1500/acre), offers, availability toggle both ways, Home → “Provider workspace”; server-side draft RLS proven. Added G-27 (owner uniqueness) | AI for Sadik |
+| 2026-12-10 | 1.2 | Farmer-side loop verified: match → centre pin → sheet (description/address/5 yrs/UNVERIFIED) → Request booking created a `Requested` booking with the provider **uuid** (7500 Tk, deleted after the test). Fixed the map-key/id bug: seeded rows made “name == id” hide that the map keyed providers by name, which would have stored a name in `bookings.provider_id` for self-served providers | AI for Sadik |
 
 ---
 

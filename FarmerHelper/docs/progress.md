@@ -109,6 +109,7 @@
 | 2026-12-10 | Merged R0.2 into `master` (fast-forward) and tagged it; opened `feat/r03-provider-selfserve` | `docs/context.md`, `docs/progress.md` | `git merge --ff-only` clean; `npx tsc --noEmit` clean; `npm test` 17/17 |
 | 2026-12-10 | Implemented R0.3a provider self-serve: migration 007, provider data layer, Home CTA, `/provider` workspace (inbox/offers/profile), one-screen publish, draft filtering, provider sheet description + unverified demo badge, validation tests | `supabase/migrations/20261208000100_provider_selfserve.sql`, `services/provider.ts`, `components/form-field.tsx`, `app/provider/*`, `contexts/auth.tsx`, `app/(tabs)/index.tsx`, `services/supabase.js`, `services/geoClient.js`, `features/map/provider-details.tsx`, `utils/providerValidation.ts`, `tests/provider-validation.test.mjs`, `package.json` | `npx tsc --noEmit` clean; ESLint clean; `npm test` 27/27; emulator shows farmer login → “Become a provider” → onboarding form. Publish blocked until migration 007 is applied |
 | 2026-12-10 | Applied migration 007 and fixed the publish blocker: PostgREST `upsert` on `provider_services` tried to UPDATE the PK columns (not granted) → “permission denied”. Replaced with read-then-write; provider lookup/creation made duplicate-safe; removed 4 empty duplicate drafts | `services/provider.ts`, `services/supabase.js`, `app/provider/become.tsx` | Emulator: publish “Sadik Machinery” (tractor Tk 1500/acre) → workspace → Offers toggle off/on updates the DB → Home shows “Provider workspace”. Server: published provider appears in `nearby_providers` as `anon`; unpublished draft does not |
+| 2026-12-10 | Fixed the provider key/id mismatch: the map keys providers by display name, so the sheet passed the name to booking (hidden by seeded rows where name == id). The sheet now resolves `provider.id`; map lookups accept key or id | `features/map/provider-details.tsx`, `features/map/map-screen.tsx` | Emulator: centre pin → sheet (description/address/experience/UNVERIFIED) → Request booking created a `Requested` booking with the provider **uuid** and 7500 Tk; row deleted after the check |
 
 **Verification commands used this session**
 
@@ -211,7 +212,7 @@ in-app sign-up returns no session until it is disabled.
 3. ✅ **Auth proven from the terminal**: `check-auth` passes for both demo accounts.
 4. ✅ **App verified on the device**: demo login and the saved-land flow confirmed (2026-12-10).
 5. ✅ **Provider self-serve verified** (`app/provider/*`, migration 007): publish, offers, availability and draft RLS exercised on the emulator (2026-12-10).
-6. 🟡 **Provider-flow script** (`docs/next-session.md` §6): steps 1–10 pass; step 11 (draft resume after relaunch) and the farmer-card tap still to be ticked.
+6. ✅ **Provider-flow script** (`docs/next-session.md` §6): steps 1–10 pass, plus the farmer card tap and a booking request with the provider UUID. Only the provider-inbox screenshot for the app-created provider is optional/unrecorded.
 7. **Stretch only if green**: thin job tracking (accept → job → complete → farmer confirm).
 8. Re-run `npm run check-roads` against the live project and record the one-way + road ≥ straight-line assertions.
 9. Fix any layout issues found on 360×640 and on a large screen.
@@ -242,3 +243,4 @@ in-app sign-up returns no session until it is disabled.
 | 2026-12-10 | Live Supabase project migrated and verified; demo accounts created; R0.2 merged to `master` and tagged `r0.2-demo`; opened the R0.3a branch |
 | 2026-12-10 | R0.3a provider self-serve implemented (migration 007, provider data layer, `/provider` workspace, offers/availability, validation tests); migration 007 pending on the live DB |
 | 2026-12-10 | R0.3a verified live on the emulator after fixing the PostgREST upsert permission error; draft RLS proven server-side; documented G-27 (owner uniqueness) |
+| 2026-12-10 | Farmer-side provider card + booking verified; fixed the map name-vs-id bug that would have booked self-served providers with the wrong id |

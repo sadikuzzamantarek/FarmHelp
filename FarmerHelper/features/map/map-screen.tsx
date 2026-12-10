@@ -167,8 +167,14 @@ export default function MapScreen() {
   const isSeed = activeService.unit === "kg";
 
   // ---- booking request (FR-09 demo slice) ----
+  // The picker may hand over either the map key (display name) or the real
+  // database id, so accept both. Bookings must store the database id.
   const bookingProvider = bookingProviderId
-    ? providers[bookingProviderId]
+    ? (providers[bookingProviderId] ??
+      Object.values(providers).find(
+        (entry: any) => entry?.id === bookingProviderId,
+      ) ??
+      null)
     : null;
   const bookingOffer = bookingProvider?.services?.[serviceType] ?? null;
   const bookingVarieties = bookingOffer?.varieties ?? null;

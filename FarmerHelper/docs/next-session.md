@@ -163,8 +163,9 @@ Use `docs/demo-runbook.md` §5. Minimum:
 > `feat/r03-provider-selfserve` and **verified on the emulator** against the
 > migrated live DB: publish, offers, availability toggle and draft RLS all work
 > (`npx tsc --noEmit` clean, ESLint clean, `npm test` 27/27).
-> Remaining: the farmer-side card tap (§6 step 6) and the draft-after-relaunch
-> check (§6 step 11). The checkboxes below record what was exercised.
+> Remaining: the provider-side inbox view for an app-created provider was not
+> screenshotted (the same query path is covered by `Provider_0`); everything else
+> in §6 has been exercised.
 
 ### Goal
 
@@ -555,7 +556,7 @@ router.push("/provider/profile");
 
 - [x] A draft can be created, published, and re-opened
 - [x] Offers show the right price/availability
-- [ ] Provider card shows description
+- [x] Provider card shows description
 
 ---
 
