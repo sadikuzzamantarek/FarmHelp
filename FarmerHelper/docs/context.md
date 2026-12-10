@@ -28,8 +28,8 @@
 | Backend | Supabase: Postgres + PostGIS + pgRouting |
 | Local backend (proposed) | Supabase CLI stack in Docker: Postgres/PostGIS/pgRouting + PostgREST + Studio |
 | Fallback backend | `json-server` serving `db.geo.json` + client-side Haversine ranking |
-| Current stage | **R0.2 merged to `master` and verified live (2026-12-10).** Email/password auth, saved lands (point + typed area), booking request + provider inbox, 6 migrations applied to the Supabase dev project, road routing live with the one-way fix. Next slice: R0.3a provider self-serve. |
-| Git branch (last checked) | `master` (R0.2 merged, tag `r0.2-demo`); work branch `feat/r03-provider-selfserve` |
+| Current stage | **R0.2 merged to `master` and verified live; R0.3a provider self-serve implemented on `feat/r03-provider-selfserve` (code complete, migration 007 pending on the live DB).** Auth, saved lands, booking request + provider inbox, road routing, and the one-screen provider publish flow (profile + one offer + availability) exist. |
+| Git branch (last checked) | `feat/r03-provider-selfserve`; `master` = R0.2 (tag `r0.2-demo`) |
 | Last context update | 2026-12-10 |
 
 ---
@@ -40,13 +40,13 @@
 
 | Item | Value |
 |---|---|
-| Date | 2026-12-10 |
-| Branch | `master` (R0.2 merged, tag `r0.2-demo`); active branch `feat/r03-provider-selfserve` |
-| Current focus | R0.3a provider self-serve (FR-14 MVP): profile, one offer, publish, availability — scope already written in `docs/next-session.md` §5 |
-| Code changes this session | Merge/none: `feat/r02-demo-booking` fast-forwarded into `master`, pushed, tagged `r0.2-demo`; new branch `feat/r03-provider-selfserve` created. Docs corrected after live verification. |
-| Verification | Live Supabase project reachable and fully migrated (7 tables + `road_*`); 100 providers / 210 offers / 33,220 vertices / 34,159 edges; `npm run create-demo-accounts` created both demo logins and linked `Provider_0`; `npm run check-auth` passes for farmer and provider; `nearby_providers` and `nearby_providers_road` both return 200 as a signed-in user (road 1.78 km vs Haversine 1.59 km); `npx tsc --noEmit` clean; `npm test` 17/17. User confirmed demo login and the land feature on the Android emulator. |
-| Known blocker | None. `docs/setup-demo.sql` is already applied to the live project. Email confirmation is still **ON** in the dev project — disable it before in-app sign-up demos (demo logins themselves work). |
-| Next recommended action | Implement R0.3a from `docs/next-session.md` §5 (migration 7 → data layer → Home CTA → `app/provider/*` screens → validation/tests → device script §6), then merge to `master` and tag `r0.3a`. |
+| Date | 2026-12-10 (later session) |
+| Branch | `feat/r03-provider-selfserve` (off `master` @ `3be50f0`) |
+| Current focus | R0.3a provider self-serve (FR-14 MVP) — **code complete, migration pending on the live DB** |
+| Code changes this session | Migration 007, `services/provider.ts`, `components/form-field.tsx`, `app/provider/{_layout,become,profile,offers}.tsx`, provider read shapes + draft filtering, Home “Become a provider” CTA, “Unverified (demo)” chip + description on the provider sheet, validation + 10 tests, docs |
+| Verification | `npx tsc --noEmit` clean; ESLint clean on all changed files; `npm test` **27/27**; emulator (Pixel 6a): farmer login, Home CTA, `/provider/become` renders, existing lands/bookings untouched. **Publish not yet exercised** — the live DB still lacks migration 007. |
+| Known blocker | Apply `supabase/migrations/20261208000100_provider_selfserve.sql` in the Supabase SQL editor (or paste the regenerated `supabase/setup-demo.sql`). Until then publishing shows “The database is missing the provider self-serve migration.” |
+| Next recommended action | Apply migration 007 → run the 12-step provider script (`docs/next-session.md` §6) on the emulator → fix anything found → commit → merge to `master` and tag `r0.3a`. |
 
 ### Next session scope (locked 2026-12-08)
 
@@ -96,7 +96,8 @@ Key design decisions locked: single hub on `providers` (reuse `lat/lng`),
 - [x] Road mode available — the graph was already uploaded to the live project (33,220 vertices / 34,159 edges); no local rebuild needed.
 - [ ] Re-run `npm run check-roads` against the live project to record the one-way + road ≥ straight-line assertions.
 - [x] Persist the theme choice on native (AsyncStorage).
-- [ ] Provider self-serve prototype (FR-14/FR-17A): one-screen profile + offer + publish — steps in `docs/next-session.md` §5.
+- [ ] Provider self-serve prototype (FR-14/FR-17A): one-screen profile + offer + publish — **code done on `feat/r03-provider-selfserve`; migration 007 not yet applied to the live DB**
+- [ ] Run the 12-step provider script on the emulator after applying migration 007.
 - [ ] Full booking lifecycle: counter-offer, expiry job, chat, job tracking.
 - [ ] Team review of `docs/doc.md`.
 - [ ] Rebaseline the schedule in `doc.md` §9.2.
@@ -164,12 +165,18 @@ FarmerHelper/
 │   ├── auth.tsx                  # Email/password sign in + sign up
 │   ├── lands.tsx                 # Saved lands (list/edit/archive/use)
 │   ├── bookings.tsx              # Farmer booking requests
-│   ├── provider.tsx              # Provider inbox (accept/decline)
+│   ├── provider/                 # Provider workspace (R0.3a)
+│   │   ├── _layout.tsx           # Stack for the provider routes
+│   │   ├── index.tsx             # Inbox + workspace chips + draft banner
+│   │   ├── become.tsx            # One-screen profile + offer + publish
+│   │   ├── profile.tsx           # Edit business profile
+│   │   └── offers.tsx            # Offers + availability toggles
 │   └── modal.tsx                 # Template modal
 ├── components/                   # UI primitives
 │   ├── service-tile.tsx          # Home service tile (icon + label + unit)
 │   ├── theme-toggle.tsx          # One-tap light/dark switch
 │   ├── skeleton.tsx              # Pulsing placeholder blocks
+│   ├── form-field.tsx            # Theme-aware label + input (provider forms)
 │   └── ...                       # Expo template primitives
 ├── constants/
 │   ├── services.ts               # Service catalogue driving Home tiles + map filter
@@ -191,14 +198,16 @@ FarmerHelper/
 │   ├── supabase.js               # RPC wrappers + 8 s timeout + session storage
 │   ├── auth.ts                   # email/password auth + profile
 │   ├── lands.ts                  # saved-lands CRUD
-│   └── bookings.ts               # booking requests + contact RPC
+│   ├── bookings.ts               # booking requests + contact RPC
+│   └── provider.ts               # provider self-serve (draft/offers/publish)
 ├── utils/
 │   ├── geoEngine.js              # Haversine + ranking (current engine)
+│   ├── providerValidation.ts     # provider form rules (unit tested)
 │   └── farmMatchEngine.js        # Legacy synthetic-grid Dijkstra (reference only)
 ├── supabase/
 │   ├── schema.sql                # (history) providers, provider_services, nearby_providers RPC
 │   ├── routing-schema.sql        # (history) pgRouting tables/functions
-│   ├── migrations/               # SOURCE OF TRUTH: 6 versioned migrations
+│   ├── migrations/               # SOURCE OF TRUTH: 7 versioned migrations
 │   ├── road-data.json            # Generated graph (git-ignored)
 │   └── road-data.sql             # Generated SQL (git-ignored)
 ├── scripts/
@@ -329,8 +338,8 @@ Expo app (Home → Map / Simulator)
 
 | Table | Key columns | Purpose |
 |---|---|---|
-| `providers` | `id`, `name`, `lat`, `lng`, generated `geog` | Provider directory; GiST-indexed geography |
-| `provider_services` | `provider_id`, `service_type`, `price`, `available`, `seed_varieties jsonb` | One row per offer; PK `(provider_id, service_type)`; seed offers carry per-variety prices |
+| `providers` | `id`, `name`, `lat`, `lng`, generated `geog`, `owner_id`, `published`, `description`, `address`, `languages`, `years_experience`, `service_radius_km` | Provider directory; GiST-indexed geography; owner + publish state for self-serve |
+| `provider_services` | `provider_id`, `service_type`, `price`, `available`, `seed_varieties jsonb`, `min_charge`, `notes` | One row per offer; PK `(provider_id, service_type)`; seed offers carry per-variety prices |
 | `road_vertices` | `id`, `lon`, `lat`, generated `geom` | OSM graph nodes |
 | `road_edges` | `id`, `source`, `target`, `cost`, `reverse_cost`, `geom` | OSM segments; `cost` in km; `-1` reverse = one-way |
 | `user_profiles` | `id uuid = auth.users.id`, `name`, `phone`, `language`, `roles text[]` | Profile + roles; users may edit name/phone/language only |
@@ -591,7 +600,8 @@ analyze road_edges;
 - Saved lands MVP: save from the map, reuse in a match, edit/archive, area in acre/decimal/bigha/hectare.
 - Booking request with a price snapshot, farmer bookings list, cancel before acceptance.
 - Provider inbox with RLS ownership, accept/decline, contact revealed only after acceptance.
-- Unit tests for conversions + booking status; demo-account and auth-check scripts.
+- Provider self-serve (R0.3a): one-screen “Become a provider”, generated provider id, publish/draft state, owner RLS, per-service offers with availability, profile editing.
+- Unit tests for conversions + booking status + provider validation; demo-account and auth-check scripts.
 
 ### Partially implemented / gaps
 
@@ -617,7 +627,8 @@ analyze road_edges;
 | G-18 | ✅ Fixed 2026-11-16 — tapping a marker, best card or result row opens provider details | — | — |
 | G-19 | ✅ Partly fixed 2026-12-07 — provider phone lives in `user_profiles.phone` and is revealed via `booking_contact()` only after acceptance | — | Add a phone field to the provider onboarding form (R0.3) |
 | G-20 | ✅ Resolved 2026-12-10 — live project migrated and seeded; seed varieties present | — | — |
-| G-21 | Provider onboarding wizard is not built; demo accounts are linked by script | Real providers cannot self-serve yet | FR-14/FR-17A — next slice (`docs/next-session.md` §5) |
+| G-21 | ✅ Code complete 2026-12-10 — one-screen provider publish (`/provider/become`), offers + availability, profile edit; migration 007 must be applied to the live DB | Publish is blocked until the SQL runs | Apply `20261208000100_provider_selfserve.sql` |
+| G-26 | In-app seed offers carry no per-variety prices (base per-kg price only) | Seed matching for new providers uses the base price and shows the legacy-data warning | Add a variety editor in the offer form (R0.3b) |
 | G-22 | Booking is a demo slice only: no counter-offer, expiry job, chat, job tracking, ratings | Not yet the FR-09 acceptance path | Extend after device verification |
 | G-23 | ✅ Resolved 2026-12-10 — the project host resolves, keys are valid, and `check-auth` passes for both demo accounts | — | — |
 | G-24 | ✅ Resolved 2026-12-10 — the road graph is already uploaded to the live project; local `road-data.*` remain git-ignored by design | — | — |
@@ -640,6 +651,13 @@ Payments, real-time fleet tracking, crop advice, government integration, full of
 - **Provider contact:** `providers` has no phone column yet. The detail sheet supports `phone` / `contact_phone` when present and otherwise explains that contact is shared after an accepted booking.
 - **Service catalogue is the single source of truth:** add a service to `constants/services.ts`; the Home grid, map filter, marker icon and quantity label all read from it. Keep IDs in sync with the DB `service_type` check.
 - **Seed IDs are duplicated deliberately:** `constants/seeds.ts` (UI) and `scripts/lib/seed-varieties.js` (data generation) must list the same 8 IDs. `provider_services.seed_varieties` uses the same JSON keys.
+- **Provider self-serve (R0.3a):** one provider row per account (`providers.owner_id`), `published` on the row, one offer per service. New rows get a generated text id and start `published = false`.
+- **Drafts are hidden by RLS, not by app code.** `nearby_providers*` run as the caller, so “public read providers” (`published = true or owner_id = auth.uid()`) filters drafts during matching. `services/geoClient.js` also drops `published === false` rows so an owner's draft never becomes a farmer pin.
+- **Never send `id`, `owner_id`, or `published` on provider insert.** `id` is defaulted, `owner_id` defaults to `auth.uid()`, and the insert policy forces `published = false`.
+- **Revoke before column grants.** Supabase's default table grants make column grants a no-op otherwise (migration 007 does this for `providers` and `provider_services`).
+- **Typed routes quirk:** with `app/provider/index.tsx`, Expo emits `/provider` **and** `/provider/index`; if `.expo/types/router.d.ts` looks stale or lists `/../components/...` as routes, delete `.expo/types` and restart Metro (`npx expo start -c`).
+- **Provider phone is never public.** The sheet shows a phone only when one is supplied; otherwise contact appears after an accepted booking (`booking_contact`).
+- **New providers exist only in Supabase**, so the json-server fallback will not show them. Keep the live project working for demos.
 - **Seed pricing:** when a seed variety is selected, price = `varieties[seed_id].price_per_kg`; providers without that variety are excluded. Legacy data uses the base `price_per_kg` and the app shows a warning. Re-run `npm run add-seed-varieties` + `npm run seed-supabase` after data changes.
 - **Home → Map contract:** `router.push({ pathname: "/map", params: { service } })`. The map validates the param with `getService()` and ignores unknown values.
 - **New screens use `useAppTheme()`**, not the template `Colors` / `useColorScheme`, so the light/dark toggle reaches them. Template components still follow the phone setting.
@@ -690,6 +708,10 @@ Add new decisions here (and to `doc.md` §12 if requirements change).
 | 2026-12-07 | Provider phone lives on `user_profiles`, revealed by a security-definer RPC after acceptance | Keeps phone out of public provider reads while still giving the farmer contact details (D-21) | Add `providers.phone` with column grants; masked calls |
 | 2026-12-07 | Road routing now uses `directed := true` with `reverse_cost` | The prototype ignored one-way streets, so "road distance" could use illegal reverse travel | Keep undirected routing and document it |
 | 2026-12-07 | Booking stores a price snapshot + land reference | Price changes must not alter existing requests (FR-09.8) | Recompute from live offers |
+| 2026-12-10 | Provider onboarding is **one screen** (business + one offer + publish), not a wizard | Fastest path to a demoable provider; resumable draft is the stretch goal (D-22 covers the wizard later) | Multi-step wizard first |
+| 2026-12-10 | One hub per provider by reusing `providers.lat/lng` | No new table for the MVP; `provider_hubs` + equipment arrive with FR-14.2/FR-18 | `provider_hubs` table now |
+| 2026-12-10 | Self-served providers show an “Unverified (demo)” badge; seeded rows keep “Demo provider” | Verification needs documents/field agents (FR-14.8); honesty rule R-02/R-26 | Hide verification state |
+| 2026-12-10 | A seed offer published in-app uses the base per-kg price (no variety prices) | The one-screen form has no variety editor yet; matching already handles the legacy fallback | Add per-variety prices now |
 
 ### Open decisions (see `doc.md` §12 for full list)
 
@@ -720,6 +742,7 @@ Add new decisions here (and to `doc.md` §12 if requirements change).
 | 2026-12-07 | 0.7 | R0.2 demo slice: 6 versioned migrations (incl. pgRouting `directed := true` fix), email/password auth with persisted session, saved lands MVP, booking request + provider inbox with price snapshots and RLS, unit/status tests, demo-account + auth-check scripts, demo runbook. Live auth blocked by an unreachable project host | AI implementation for Sadik |
 | 2026-12-07 | 0.8 | Locked the Tue 8 Dec provider self-serve scope; added `docs/next-session.md` (step-by-step handoff), generated `supabase/setup-demo.sql`, added `npm run db:bundle`. No app-code changes | AI draft for Sadik |
 | 2026-12-10 | 0.9 | Live Supabase project migrated with `setup-demo.sql` and verified: demo logins created, `check-auth` passes for farmer and provider, both distance RPCs return 200 (road 1.78 km vs Haversine 1.59 km), graph already uploaded. R0.2 fast-forwarded into `master`, pushed, tagged `r0.2-demo`; branch `feat/r03-provider-selfserve` created. Closed G-20/G-23/G-24. Noted email confirmation is still ON in the dev project | AI for Sadik, device check by Sadik |
+| 2026-12-10 | 1.0 | R0.3a provider self-serve code: migration 007 (profile columns, publish state, owner RLS + column grants, offer extras), `services/provider.ts`, `app/provider/{index,become,profile,offers}.tsx` + layout, Home CTA (Become/Finish/Workspace), draft filtering, provider sheet description + “Unverified (demo)”, form validation + 10 tests (27 total). `tsc`/ESLint clean; emulator shows the new flow. Migration 007 still to be applied before publish can be tested | AI for Sadik |
 
 ---
 

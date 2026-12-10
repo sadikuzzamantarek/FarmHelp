@@ -31,7 +31,7 @@
 | R0.1 | Map + matching + road routing prototype | ✅ | Existing prototype, unchanged this session |
 | R0.2 (UI shell) | Tile-first Home, service-aware Map, seed catalogue, provider details, light/dark theme | ✅ | User confirmed the map-driven land flow on the emulator (2026-12-10) |
 | R0.2 (data) | Auth, saved lands, validation, offline cache | ✅ | Demo slice live: email/password auth, saved lands, booking request, provider inbox. GPS, offline cache and Bangla pending |
-| R0.3 | Provider profile + onboarding + booking | 🚧 | Provider inbox prototype works; onboarding wizard and full booking lifecycle not started |
+| R0.3 | Provider profile + onboarding + booking | 🚧 | R0.3a provider self-serve code complete (2026-12-10); migration 007 pending on the live DB. R0.3b booking lifecycle not started |
 | R0.4 | Job tracking, ratings, notifications | ⬜ | Not started |
 | R0.5 | NASA/soil insight + crop suggestion | ⬜ | Not started |
 | R1.0 | Ledger-lite, admin, hardening, pilot | 🧊 | Deferred |
@@ -62,7 +62,8 @@
 | Booking request + price snapshot | 🟡 | `components/booking-form-modal.tsx`, `services/bookings.ts`, migration 006 | Requested → Accepted/Declined/Cancelled |
 | Farmer bookings screen | 🟡 | `app/bookings.tsx` | Status, cancel, contact after acceptance |
 | Provider inbox | 🟡 | `app/provider.tsx` | RLS-owned requests, accept/decline |
-| Provider self-serve (profile/offers/publish) | ⬜ | planned → `docs/next-session.md` §5 | Next slice (branch `feat/r03-provider-selfserve`) |
+| Provider self-serve (profile/offers/publish) | 🟡 | `app/provider/*`, `services/provider.ts`, migration 007 | One-screen publish, offers + availability, profile edit, draft RLS. Code complete; needs migration 007 applied + device run |
+| Provider form validation | ✅ | `utils/providerValidation.ts`, `tests/provider-validation.test.mjs` | 10 tests (27 total) |
 | Booking status rules | ✅ | `utils/bookingStatus.ts`, `tests/booking-status.test.mjs` | 8 tests |
 | Demo accounts + auth check | ✅ | `scripts/create-demo-accounts.js`, `scripts/check-auth.js` | Both demo logins created; `check-auth` passes for farmer and provider |
 | Versioned DB migrations | ✅ | `supabase/migrations/` | 6 files applied to the live project via `setup-demo.sql` |
@@ -106,6 +107,7 @@
 | 2026-12-07 | Added `npm test`, demo account creation and an auth/RLS check script; wrote the Monday demo runbook | `tests/*`, `scripts/create-demo-accounts.js`, `scripts/check-auth.js`, `docs/demo-runbook.md` | `npm test` 17/17 passed; `check-auth` fails fast on the dead project URL |
 | 2026-12-10 | Applied `setup-demo.sql` to the live Supabase project, created both demo accounts, linked `Provider_0`, and verified auth/RLS + both distance RPCs | `supabase/setup-demo.sql` (applied), `scripts/create-demo-accounts.js`, `scripts/check-auth.js` | `check-auth` passes for farmer + provider; `nearby_providers` and `nearby_providers_road` return 200; user confirmed login + saved land on the emulator |
 | 2026-12-10 | Merged R0.2 into `master` (fast-forward) and tagged it; opened `feat/r03-provider-selfserve` | `docs/context.md`, `docs/progress.md` | `git merge --ff-only` clean; `npx tsc --noEmit` clean; `npm test` 17/17 |
+| 2026-12-10 | Implemented R0.3a provider self-serve: migration 007, provider data layer, Home CTA, `/provider` workspace (inbox/offers/profile), one-screen publish, draft filtering, provider sheet description + unverified demo badge, validation tests | `supabase/migrations/20261208000100_provider_selfserve.sql`, `services/provider.ts`, `components/form-field.tsx`, `app/provider/*`, `contexts/auth.tsx`, `app/(tabs)/index.tsx`, `services/supabase.js`, `services/geoClient.js`, `features/map/provider-details.tsx`, `utils/providerValidation.ts`, `tests/provider-validation.test.mjs`, `package.json` | `npx tsc --noEmit` clean; ESLint clean; `npm test` 27/27; emulator shows farmer login → “Become a provider” → onboarding form. Publish blocked until migration 007 is applied |
 
 **Verification commands used this session**
 
@@ -191,7 +193,7 @@ in-app sign-up returns no session until it is disabled.
 | UI-09 | Provider phone numbers are not in the database | Detail sheet shows "not shared yet" | Add `phone` during provider onboarding (R0.3) |
 | UI-10 | Seed varieties are not yet in the live Supabase project | Until SQL + reseed, the app uses base seed prices and shows a warning | Run the migrations + `npm run seed-supabase` |
 | UI-11 | Live auth/RLS is unverified; the `.env` project host does not resolve | Sign-in cannot work until a project is created/reactivated | Follow `docs/demo-runbook.md` §1–3 |
-| UI-12 | Provider accounts are linked by a script, not an onboarding wizard | Providers cannot self-serve yet | Implement the locked scope in `docs/next-session.md` §5 (Tue 8 Dec) |
+| UI-12 | ✅ Code complete 2026-12-10 — `/provider/become` self-serve (profile + one offer + publish); draft/availability RLS in migration 007. Apply the migration to close it | — | — |
 | UI-13 | Booking is a demo slice (no counter-offer, expiry job, chat, job tracking, ratings) | Not the full FR-09 lifecycle | Extend after Monday verification |
 | UI-14 | Saved lands have no polygon, marks, photos or crop history | FR-19 is only partly met | Add after the booking demo is stable |
 | UI-15 | Road data is absent locally (git-ignored) | Road mode falls back to Haversine until rebuilt | `npm run build-roads` → `upload-roads` |
@@ -207,7 +209,7 @@ in-app sign-up returns no session until it is disabled.
 2. ✅ **Schema applied in one paste**: `supabase/setup-demo.sql`; providers/services already seeded (100 / 210).
 3. ✅ **Auth proven from the terminal**: `check-auth` passes for both demo accounts.
 4. ✅ **App verified on the device**: demo login and the saved-land flow confirmed (2026-12-10).
-5. **Implement provider self-serve** (locked scope, `docs/next-session.md` §5): profile + offers + publish + availability + “Become a provider” — branch `feat/r03-provider-selfserve`.
+5. 🟡 **Provider self-serve implemented** (`app/provider/*`, migration 007): apply `20261208000100_provider_selfserve.sql`, then run the §6 provider script on the emulator.
 6. **Run the provider-flow test script** (`docs/next-session.md` §6) and record the results.
 7. **Stretch only if green**: thin job tracking (accept → job → complete → farmer confirm).
 8. Re-run `npm run check-roads` against the live project and record the one-way + road ≥ straight-line assertions.
@@ -237,3 +239,4 @@ in-app sign-up returns no session until it is disabled.
 | 2026-12-07 | Recorded the demo slice: migrations, email/password auth, saved lands, booking request, farmer bookings, provider inbox, tests, demo runbook |
 | 2026-12-07 | Added the 8 Dec instruction file (`docs/next-session.md`), one-paste schema bundle, and locked the provider self-serve scope |
 | 2026-12-10 | Live Supabase project migrated and verified; demo accounts created; R0.2 merged to `master` and tagged `r0.2-demo`; opened the R0.3a branch |
+| 2026-12-10 | R0.3a provider self-serve implemented (migration 007, provider data layer, `/provider` workspace, offers/availability, validation tests); migration 007 pending on the live DB |

@@ -159,6 +159,13 @@ Use `docs/demo-runbook.md` §5. Minimum:
 
 ## 5. Implement provider self-serve (locked scope)
 
+> **Status 2026-12-10:** steps 5.1–5.8 are implemented on
+> `feat/r03-provider-selfserve` (`npx tsc --noEmit` clean, ESLint clean,
+> `npm test` 27/27, emulator shows “Become a provider” → onboarding form).
+> **Remaining:** apply migration 007 to the live project (SQL editor), then run
+> the §6 provider script and record the results below. The checkboxes stay as the
+> test checklist.
+
 ### Goal
 
 A new account can become a provider, publish one offer, and then appear in a

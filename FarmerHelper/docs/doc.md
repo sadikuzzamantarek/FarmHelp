@@ -290,9 +290,9 @@ flowchart LR
 | Road graph                            | 33,220 vertices / 34,159 edges from OSM, loaded to Supabase                                                              | `supabase/road-data.json`, `scripts/build-roads.js`   |
 | Seeding                               | Service-role seeding of providers and services                                                                           | `scripts/seed-supabase.js`                            |
 | Preview                               | Browser preview and static map preview                                                                                   | `preview/index.html`                                  |
-| Auth / provider onboarding / admin | Auth: email + password prototype. Provider accounts are linked by a script, not an onboarding wizard. No admin console | `scripts/create-demo-accounts.js` |
-| Automated tests / CI                  | `node --test` unit tests for units and booking status; no CI or RPC integration tests                                    | `tests/`                                              |
-| Provider profile, equipment, onboarding | Not implemented — providers are seeded rows; `owner_id` links a demo account only                                     | —                                                     |
+| Auth / provider onboarding / admin | Auth: email + password prototype. Provider self-serve (profile + one offer + publish) implemented in R0.3a; no admin console | `contexts/auth.tsx`, `app/provider/*`, migration 007 |
+| Automated tests / CI                  | `node --test` unit tests for units, booking status and provider validation (27); no CI or RPC integration tests            | `tests/`                                              |
+| Provider profile, equipment, onboarding | Provider self-serve MVP implemented (single hub on `providers`, one offer per service, availability, draft/publish, owner RLS). Equipment register, multi-hub, verification levels and season calendars are still pending | `app/provider/*`, `services/provider.ts` |
 | Saved lands (MVP), NASA/soil data, crop suggestion | Saved lands work (point + typed area, save/reuse/edit/archive). NASA/soil + crop suggestion: not implemented                                                                                                  | —                                                     |
 | Communication, job tracking, ratings  | Booking request + accept/decline exist (demo slice). Chat, push, job tracking and ratings: not implemented                                                                                                          | —                                                     |
 | Marketplace, ledger, transport        | Not implemented                                                                                                          | —                                                     |
@@ -302,12 +302,12 @@ flowchart LR
 - `services/api.js` hardcodes a LAN IP (`http://192.168.1.112:3000`) instead of using environment configuration.
 - `rankCandidateRows()` does not re-apply the `max_distance_km` filter after road distance is computed; road distance can exceed the straight-line prefilter radius.
 - Booking is a demo slice: no counter-offer, expiry job, chat, job tracking or ratings yet.
-- Provider accounts exist only for the demo (linked by `scripts/create-demo-accounts.js`); no onboarding wizard or verification.
-- Live auth/RLS is unverified: the project URL in `.env` does not resolve (`kodsqtpchprbxupbobsu.supabase.co`).
-- Road-graph files are generated and git-ignored; a fresh clone must rebuild/upload them.
+- Provider self-serve is the MVP only: one hub (reusing `providers.lat/lng`), no equipment register, working hours, verification workflow or per-variety seed prices.
+- Live auth/RLS is verified for the demo accounts (2026-12-10); provider self-serve RLS still needs a device run after migration 007 is applied.
+- Road-graph files are generated and git-ignored; the live project already has the graph, but a fresh clone must rebuild/upload it.
 - No CI, no RPC integration tests, no structured logging or telemetry.
 - Schema now lives in versioned migrations (applied manually via the SQL editor or the Supabase CLI).
-- `providers` still uses a text id; `owner_id` links an account but onboarding/verification are missing.
+- `providers` still uses a text id (generated for new rows); verification and admin policies are missing.
 - RLS covers owners for lands/bookings and provider responses; admin/support roles and audit policies are still to be designed.
 
 ---
@@ -321,20 +321,20 @@ flowchart LR
 | FR-01 | Farmer request and service selection             | Must                      | Partial                 | R0.2           | —         |
 | FR-02 | Provider discovery and matching                  | Must                      | Implemented (prototype) | R0.1           | —         |
 | FR-03 | Map and route visualization                      | Must                      | Implemented (prototype) | R0.1           | —         |
-| FR-04 | Provider and service data management             | Must                      | Partial (seed only)     | R0.3           | 1         |
+| FR-04 | Provider and service data management             | Must                      | Partial (seed + self-serve) | R0.3        | 1         |
 | FR-05 | Simulation and evaluation                        | Should                    | Implemented (prototype) | R0.1           | —         |
 | FR-06 | Road-network data pipeline                       | Should                    | Implemented (prototype) | R0.1           | —         |
 | FR-07 | Degraded/offline operation                       | Must                      | Implemented (partial)   | R0.2           | —         |
 | FR-08 | Authentication, roles and profiles               | Must (target)             | Partial (email/password) | R0.2           | 4         |
 | FR-09 | Booking and request lifecycle                    | Must (target)             | Partial (demo slice)     | R0.3           | 3         |
-| FR-10 | Provider workspace (see FR-14, FR-17)            | Should (target)           | Partial (inbox)          | R0.3           | 1         |
+| FR-10 | Provider workspace (see FR-14, FR-17)            | Should (target)           | Partial (inbox + workspace) | R0.3           | 1         |
 | FR-11 | Admin and analytics                              | Could                     | Not started             | R1.0           | 10        |
 | FR-12 | Notifications, localization, accessibility       | Should                    | Not started             | R0.4           | 3         |
 | FR-13 | Farmer marketplace (experimental)                | Could                     | Not started             | R2.0           | 9         |
-| FR-14 | Provider profile and equipment management       | Must (target)             | Not started             | R0.3           | 1         |
+| FR-14 | Provider profile and equipment management       | Must (target)             | Partial (profile + offers MVP; no equipment) | R0.3 | 1 |
 | FR-15 | Customer–provider relationship management        | Should                    | Not started             | R0.4           | 2         |
 | FR-16 | Communication system                             | Must (target)             | Not started             | R0.3           | 3         |
-| FR-17 | Onboarding and job tracking ("working track")    | Must (onboarding) / Should (tracking) | Not started | R0.3 / R0.4    | 4         |
+| FR-17 | Onboarding and job tracking ("working track")    | Must (onboarding) / Should (tracking) | Partial (onboarding MVP; no jobs) | R0.3 / R0.4 | 4 |
 | FR-18 | Equipment live location and dispatch (**needs discussion**) | Could          | Not started             | R1.1           | 5         |
 | FR-19 | Saved lands and marks                            | Should (foundation)       | Partial (point + area)   | R0.2           | 7         |
 | FR-20 | Environmental and soil data (NASA and others)    | Should                    | Not started             | R0.5           | 6         |
@@ -1040,15 +1040,15 @@ All tables in 5.1b except those in 5.2 are **proposed**.
 
 | Table               | Columns                                                                                                                  | Notes                           |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
-| `providers`         | `id text PK`, `name text`, `lat float8`, `lng float8`, `owner_id uuid`, `geog geography(point,4326) generated` | GiST index `providers_geog_idx`; owner links an auth user |
-| `provider_services` | `provider_id text FK`, `service_type text check`, `price numeric`, `available boolean`, `seed_varieties jsonb`, PK `(provider_id, service_type)` | Cascade delete; seed offers carry per-variety prices |
+| `providers`         | `id text PK`, `name text`, `lat float8`, `lng float8`, `owner_id uuid`, `description`, `address`, `languages text[]`, `years_experience`, `service_radius_km`, `published boolean`, `created_at`, `updated_at`, `geog geography(point,4326) generated` | GiST index `providers_geog_idx`; owner links an auth user; drafts have `published = false` |
+| `provider_services` | `provider_id text FK`, `service_type text check`, `price numeric`, `available boolean`, `seed_varieties jsonb`, `min_charge numeric`, `notes text`, PK `(provider_id, service_type)` | Cascade delete; seed offers carry per-variety prices |
 | `user_profiles`     | `id uuid PK = auth.users.id`, `name`, `phone`, `language`, `roles text[]` | Trigger creates the row; users edit name/phone/language only |
 | `lands`             | `id uuid`, `owner_id`, `name`, `lat`, `lng`, `area_acres`, `display_unit`, `attributes jsonb`, `archived` | Owner-only RLS; acres stored canonically |
 | `bookings`          | `id uuid`, `farmer_id`, `provider_id`, `service_type`, `quantity`, `land_id`, `price_snapshot jsonb`, `status`, `expires_at` | Demo lifecycle; provider RLS by `owner_id`; price snapshot at request time |
 | `road_vertices`     | `id int PK`, `lon float8`, `lat float8`, `geom geometry(point,4326) generated`                                           | GiST index                      |
 | `road_edges`        | `id int PK`, `source int FK`, `target int FK`, `cost float8`, `reverse_cost float8`, `geom geometry(linestring,4326)`    | Source/target indexes           |
 
-**RLS:** public read policies exist for `providers` and `provider_services`; `anon` can execute the read-only RPCs. Authenticated owners can write their own `lands`, and a provider owner can read/answer `bookings` for their provider row. Service-role writes are limited to scripts. Admin/support policies are still to be designed.
+**RLS:** public read policies exist for `providers` and `provider_services`; drafts (`published = false`) are visible only to their owner. `anon` can execute the read-only RPCs. Authenticated owners can write their own `lands`, create/update their own provider row and offers (column grants only), and a provider owner can read/answer `bookings` for their provider row. Service-role writes are limited to scripts. Admin/support policies are still to be designed.
 
 ### 5.2b Proposed physical schema (v0.2)
 
@@ -2039,6 +2039,7 @@ PSP_API_KEY=...                       # future, Edge Function secret
 | 0.2     | 2026-11-14 | AI draft for Sadik | Added FR-14–FR-22 and sections 3.14–3.23; cleaned v0.1 inline notes (FR-01.2/01.6, 02.7, 03.3, 04.1/04.4/04.9/04.10, 07.2/07.3/07.5, 08.1/08.4, 11.6); added roles, extended state machine, proposed schema/RLS, NFR-25–38, architecture 8.9–8.14, risks R-16–R-28, decisions D-19–D-34, tests AT-16–AT-28; reconciled scope (Section 11) and release plan; added PRD companion |
 | 0.3     | 2026-11-16 | AI draft for Sadik | Added FR-01.10 seed varieties; added `provider_services.seed_varieties`; documented the seed catalogue + variety-aware pricing in the context/progress docs |
 | 0.4     | 2026-12-07 | AI implementation for Sadik | Demo slice: email/password auth + `user_profiles`; saved lands (point + area); booking request + provider inbox; versioned migrations and one-way routing fix; updated §2.6, §3.1 statuses, §5.2 schema and §12 decisions |
+| 0.5     | 2026-12-10 | AI implementation for Sadik | R0.3a provider self-serve MVP: migration 007 (profile columns, publish state, owner RLS/column grants, offer `min_charge`/`notes`), `/provider` workspace (inbox/offers/profile), one-screen publish, draft filtering, provider sheet description + “Unverified (demo)”; updated §2.6, §3.1 (FR-04/10/14/17), §5.2 schema/RLS |
 
 
 ### Appendix F — Traceability: your 10 feature requests
