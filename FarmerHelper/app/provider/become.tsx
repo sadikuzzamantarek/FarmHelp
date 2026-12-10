@@ -30,6 +30,7 @@ import {
   updateProviderProfile,
   upsertOffer,
 } from "@/services/provider";
+import { fetchProviderByOwner } from "@/services/supabase";
 import {
   parseOptionalNumber,
   validateProviderForm,
@@ -48,7 +49,8 @@ export default function BecomeProviderScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ lat?: string; lng?: string }>();
   const { colors, mode, isDark } = useAppTheme();
-  const { ready, configured, isSignedIn, providerLink, refresh } = useAuth();
+  const { ready, configured, isSignedIn, providerLink, user, refresh } =
+    useAuth();
   const { showToast } = useToast();
 
   const [name, setName] = useState("");
@@ -139,13 +141,22 @@ export default function BecomeProviderScreen() {
         serviceRadiusKm,
       };
 
-      let providerId = providerLink?.id;
+      let providerId = providerLink?.id ?? null;
+      if (!providerId && user) {
+        // Re-check: the context may be stale (or older rows may exist), and a
+        // second provider row must never be created for the same account.
+        const existing = await fetchProviderByOwner(user.id);
+        providerId = existing?.id ?? null;
+      }
+
       if (!providerId) {
         const draft = await createProviderDraft(profile);
         providerId = draft.id;
       } else {
         await updateProviderProfile(providerId, profile);
       }
+
+      if (!providerId) throw new Error("Could not create the provider profile.");
 
       await upsertOffer(providerId, {
         service_type: service,

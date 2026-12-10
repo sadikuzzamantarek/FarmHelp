@@ -85,6 +85,10 @@ export async function fetchProviderByOwner(userId) {
         "years_experience, service_radius_km, published",
     )
     .eq("owner_id", userId)
+    // One provider per account is the intent; order + limit also keeps the app
+    // working if older rows slipped through before that was enforced.
+    .order("created_at", { ascending: true })
+    .limit(1)
     .maybeSingle();
   if (!extended.error) return extended.data ?? null;
 
@@ -92,6 +96,7 @@ export async function fetchProviderByOwner(userId) {
     .from("providers")
     .select("id, name, lat, lng, owner_id")
     .eq("owner_id", userId)
+    .limit(1)
     .maybeSingle();
   if (base.error) throw extended.error;
   return base.data ?? null;

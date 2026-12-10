@@ -28,7 +28,7 @@
 | Backend | Supabase: Postgres + PostGIS + pgRouting |
 | Local backend (proposed) | Supabase CLI stack in Docker: Postgres/PostGIS/pgRouting + PostgREST + Studio |
 | Fallback backend | `json-server` serving `db.geo.json` + client-side Haversine ranking |
-| Current stage | **R0.2 merged to `master` and verified live; R0.3a provider self-serve implemented on `feat/r03-provider-selfserve` (code complete, migration 007 pending on the live DB).** Auth, saved lands, booking request + provider inbox, road routing, and the one-screen provider publish flow (profile + one offer + availability) exist. |
+| Current stage | **R0.2 merged to `master` and verified live; R0.3a provider self-serve is code-complete AND verified on the emulator against the migrated live DB (2026-12-10).** Auth, saved lands, booking request + provider inbox, road routing, and one-screen provider publish (profile + one offer + availability + draft RLS) all work. |
 | Git branch (last checked) | `feat/r03-provider-selfserve`; `master` = R0.2 (tag `r0.2-demo`) |
 | Last context update | 2026-12-10 |
 
@@ -43,10 +43,10 @@
 | Date | 2026-12-10 (later session) |
 | Branch | `feat/r03-provider-selfserve` (off `master` @ `3be50f0`) |
 | Current focus | R0.3a provider self-serve (FR-14 MVP) — **code complete, migration pending on the live DB** |
-| Code changes this session | Migration 007, `services/provider.ts`, `components/form-field.tsx`, `app/provider/{_layout,become,profile,offers}.tsx`, provider read shapes + draft filtering, Home “Become a provider” CTA, “Unverified (demo)” chip + description on the provider sheet, validation + 10 tests, docs |
-| Verification | `npx tsc --noEmit` clean; ESLint clean on all changed files; `npm test` **27/27**; emulator (Pixel 6a): farmer login, Home CTA, `/provider/become` renders, existing lands/bookings untouched. **Publish not yet exercised** — the live DB still lacks migration 007. |
-| Known blocker | Apply `supabase/migrations/20261208000100_provider_selfserve.sql` in the Supabase SQL editor (or paste the regenerated `supabase/setup-demo.sql`). Until then publishing shows “The database is missing the provider self-serve migration.” |
-| Next recommended action | Apply migration 007 → run the 12-step provider script (`docs/next-session.md` §6) on the emulator → fix anything found → commit → merge to `master` and tag `r0.3a`. |
+| Code changes this session | Migration 007, `services/provider.ts`, `components/form-field.tsx`, `app/provider/{_layout,become,profile,offers}.tsx`, provider read shapes + draft filtering, Home “Become a provider” CTA, “Unverified (demo)” chip + description on the provider sheet, validation + 10 tests, docs. Follow-up fix: offer upsert became read-then-write (PostgREST upsert tried to UPDATE the PK columns), and provider lookup/creation is now duplicate-safe. |
+| Verification | `npx tsc --noEmit` clean; ESLint clean; `npm test` **27/27**. Migration 007 applied to the live project. **On the emulator (Pixel 6a):** farmer login → “Finish provider setup” → publish “Sadik Machinery” (tractor Tk 1500/acre) → workspace opens → Offers shows the offer, availability toggle flips the DB flag both ways → Home shows “Provider workspace”. Server checks: published provider appears in `nearby_providers` as `anon`; setting `published = false` removes it (draft RLS proven); `Provider_0` and the booking flow untouched. |
+| Known blocker | None. Follow-ups: no DB-level unique constraint on `providers.owner_id` yet (client-side guard only — G-27), and self-served seed offers have no per-variety prices (G-26). |
+| Next recommended action | Commit/push the fix → merge `feat/r03-provider-selfserve` to `master` and tag `r0.3a` → start R0.3b (thin job tracking or the booking thread). |
 
 ### Next session scope (locked 2026-12-08)
 
@@ -96,8 +96,9 @@ Key design decisions locked: single hub on `providers` (reuse `lat/lng`),
 - [x] Road mode available — the graph was already uploaded to the live project (33,220 vertices / 34,159 edges); no local rebuild needed.
 - [ ] Re-run `npm run check-roads` against the live project to record the one-way + road ≥ straight-line assertions.
 - [x] Persist the theme choice on native (AsyncStorage).
-- [ ] Provider self-serve prototype (FR-14/FR-17A): one-screen profile + offer + publish — **code done on `feat/r03-provider-selfserve`; migration 007 not yet applied to the live DB**
-- [ ] Run the 12-step provider script on the emulator after applying migration 007.
+- [x] Provider self-serve prototype (FR-14/FR-17A): one-screen profile + offer + publish — implemented and verified on the emulator (2026-12-10)
+- [x] Apply migration 007 to the live DB and run the provider publish/offers/availability flow on the emulator
+- [ ] Farmer-side check: a match shows the new provider card with description + “Unverified (demo)” (data verified via RPC; sheet tap not exercised yet).
 - [ ] Full booking lifecycle: counter-offer, expiry job, chat, job tracking.
 - [ ] Team review of `docs/doc.md`.
 - [ ] Rebaseline the schedule in `doc.md` §9.2.
@@ -627,8 +628,9 @@ analyze road_edges;
 | G-18 | ✅ Fixed 2026-11-16 — tapping a marker, best card or result row opens provider details | — | — |
 | G-19 | ✅ Partly fixed 2026-12-07 — provider phone lives in `user_profiles.phone` and is revealed via `booking_contact()` only after acceptance | — | Add a phone field to the provider onboarding form (R0.3) |
 | G-20 | ✅ Resolved 2026-12-10 — live project migrated and seeded; seed varieties present | — | — |
-| G-21 | ✅ Code complete 2026-12-10 — one-screen provider publish (`/provider/become`), offers + availability, profile edit; migration 007 must be applied to the live DB | Publish is blocked until the SQL runs | Apply `20261208000100_provider_selfserve.sql` |
+| G-21 | ✅ Verified 2026-12-10 — one-screen provider publish, offers + availability, profile edit; live RLS proven (draft disappears from `nearby_providers` when unpublished) | — | — |
 | G-26 | In-app seed offers carry no per-variety prices (base per-kg price only) | Seed matching for new providers uses the base price and shows the legacy-data warning | Add a variety editor in the offer form (R0.3b) |
+| G-27 | No DB-level uniqueness on `providers.owner_id`; app guards by re-reading before insert | A race or an older client could create a second provider row (5 were created by a repeated failure and cleaned) | Add a partial unique index in a later migration |
 | G-22 | Booking is a demo slice only: no counter-offer, expiry job, chat, job tracking, ratings | Not yet the FR-09 acceptance path | Extend after device verification |
 | G-23 | ✅ Resolved 2026-12-10 — the project host resolves, keys are valid, and `check-auth` passes for both demo accounts | — | — |
 | G-24 | ✅ Resolved 2026-12-10 — the road graph is already uploaded to the live project; local `road-data.*` remain git-ignored by design | — | — |
@@ -650,6 +652,8 @@ Payments, real-time fleet tracking, crop advice, government integration, full of
 - **Loading is skeleton-first:** use `components/skeleton.tsx` for content areas; only buttons may use `ActivityIndicator`.
 - **Provider contact:** `providers` has no phone column yet. The detail sheet supports `phone` / `contact_phone` when present and otherwise explains that contact is shared after an accepted booking.
 - **Service catalogue is the single source of truth:** add a service to `constants/services.ts`; the Home grid, map filter, marker icon and quantity label all read from it. Keep IDs in sync with the DB `service_type` check.
+- **Never use PostgREST `.upsert()` on `provider_services`.** `ON CONFLICT DO UPDATE` also rewrites the key columns (`provider_id`, `service_type`), which the owner grant deliberately excludes → “permission denied”. `services/provider.ts` therefore does read-then-insert-or-update.
+- **One provider per account is enforced in the app, not the DB.** `fetchProviderByOwner` orders by `created_at` + `limit 1`, and `/provider/become` re-reads before inserting (G-27).
 - **Seed IDs are duplicated deliberately:** `constants/seeds.ts` (UI) and `scripts/lib/seed-varieties.js` (data generation) must list the same 8 IDs. `provider_services.seed_varieties` uses the same JSON keys.
 - **Provider self-serve (R0.3a):** one provider row per account (`providers.owner_id`), `published` on the row, one offer per service. New rows get a generated text id and start `published = false`.
 - **Drafts are hidden by RLS, not by app code.** `nearby_providers*` run as the caller, so “public read providers” (`published = true or owner_id = auth.uid()`) filters drafts during matching. `services/geoClient.js` also drops `published === false` rows so an owner's draft never becomes a farmer pin.
@@ -743,6 +747,7 @@ Add new decisions here (and to `doc.md` §12 if requirements change).
 | 2026-12-07 | 0.8 | Locked the Tue 8 Dec provider self-serve scope; added `docs/next-session.md` (step-by-step handoff), generated `supabase/setup-demo.sql`, added `npm run db:bundle`. No app-code changes | AI draft for Sadik |
 | 2026-12-10 | 0.9 | Live Supabase project migrated with `setup-demo.sql` and verified: demo logins created, `check-auth` passes for farmer and provider, both distance RPCs return 200 (road 1.78 km vs Haversine 1.59 km), graph already uploaded. R0.2 fast-forwarded into `master`, pushed, tagged `r0.2-demo`; branch `feat/r03-provider-selfserve` created. Closed G-20/G-23/G-24. Noted email confirmation is still ON in the dev project | AI for Sadik, device check by Sadik |
 | 2026-12-10 | 1.0 | R0.3a provider self-serve code: migration 007 (profile columns, publish state, owner RLS + column grants, offer extras), `services/provider.ts`, `app/provider/{index,become,profile,offers}.tsx` + layout, Home CTA (Become/Finish/Workspace), draft filtering, provider sheet description + “Unverified (demo)”, form validation + 10 tests (27 total). `tsc`/ESLint clean; emulator shows the new flow. Migration 007 still to be applied before publish can be tested | AI for Sadik |
+| 2026-12-10 | 1.1 | Migration 007 applied; publish failed with “permission denied” because PostgREST `upsert` rewrites the PK columns. Fixed by read-then-write in `upsertOffer`, made provider lookup duplicate-safe, cleaned 4 empty duplicate drafts. Verified on the emulator: publish (Sadik Machinery, tractor Tk 1500/acre), offers, availability toggle both ways, Home → “Provider workspace”; server-side draft RLS proven. Added G-27 (owner uniqueness) | AI for Sadik |
 
 ---
 

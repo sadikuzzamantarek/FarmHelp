@@ -31,7 +31,7 @@
 | R0.1 | Map + matching + road routing prototype | ✅ | Existing prototype, unchanged this session |
 | R0.2 (UI shell) | Tile-first Home, service-aware Map, seed catalogue, provider details, light/dark theme | ✅ | User confirmed the map-driven land flow on the emulator (2026-12-10) |
 | R0.2 (data) | Auth, saved lands, validation, offline cache | ✅ | Demo slice live: email/password auth, saved lands, booking request, provider inbox. GPS, offline cache and Bangla pending |
-| R0.3 | Provider profile + onboarding + booking | 🚧 | R0.3a provider self-serve code complete (2026-12-10); migration 007 pending on the live DB. R0.3b booking lifecycle not started |
+| R0.3 | Provider profile + onboarding + booking | 🚧 | R0.3a provider self-serve ✅ verified on the emulator 2026-12-10. R0.3b booking lifecycle not started |
 | R0.4 | Job tracking, ratings, notifications | ⬜ | Not started |
 | R0.5 | NASA/soil insight + crop suggestion | ⬜ | Not started |
 | R1.0 | Ledger-lite, admin, hardening, pilot | 🧊 | Deferred |
@@ -62,7 +62,7 @@
 | Booking request + price snapshot | 🟡 | `components/booking-form-modal.tsx`, `services/bookings.ts`, migration 006 | Requested → Accepted/Declined/Cancelled |
 | Farmer bookings screen | 🟡 | `app/bookings.tsx` | Status, cancel, contact after acceptance |
 | Provider inbox | 🟡 | `app/provider.tsx` | RLS-owned requests, accept/decline |
-| Provider self-serve (profile/offers/publish) | 🟡 | `app/provider/*`, `services/provider.ts`, migration 007 | One-screen publish, offers + availability, profile edit, draft RLS. Code complete; needs migration 007 applied + device run |
+| Provider self-serve (profile/offers/publish) | ✅ | `app/provider/*`, `services/provider.ts`, migration 007 | Verified on the emulator 2026-12-10: publish, offers, availability toggle, draft RLS, Home CTA states |
 | Provider form validation | ✅ | `utils/providerValidation.ts`, `tests/provider-validation.test.mjs` | 10 tests (27 total) |
 | Booking status rules | ✅ | `utils/bookingStatus.ts`, `tests/booking-status.test.mjs` | 8 tests |
 | Demo accounts + auth check | ✅ | `scripts/create-demo-accounts.js`, `scripts/check-auth.js` | Both demo logins created; `check-auth` passes for farmer and provider |
@@ -108,6 +108,7 @@
 | 2026-12-10 | Applied `setup-demo.sql` to the live Supabase project, created both demo accounts, linked `Provider_0`, and verified auth/RLS + both distance RPCs | `supabase/setup-demo.sql` (applied), `scripts/create-demo-accounts.js`, `scripts/check-auth.js` | `check-auth` passes for farmer + provider; `nearby_providers` and `nearby_providers_road` return 200; user confirmed login + saved land on the emulator |
 | 2026-12-10 | Merged R0.2 into `master` (fast-forward) and tagged it; opened `feat/r03-provider-selfserve` | `docs/context.md`, `docs/progress.md` | `git merge --ff-only` clean; `npx tsc --noEmit` clean; `npm test` 17/17 |
 | 2026-12-10 | Implemented R0.3a provider self-serve: migration 007, provider data layer, Home CTA, `/provider` workspace (inbox/offers/profile), one-screen publish, draft filtering, provider sheet description + unverified demo badge, validation tests | `supabase/migrations/20261208000100_provider_selfserve.sql`, `services/provider.ts`, `components/form-field.tsx`, `app/provider/*`, `contexts/auth.tsx`, `app/(tabs)/index.tsx`, `services/supabase.js`, `services/geoClient.js`, `features/map/provider-details.tsx`, `utils/providerValidation.ts`, `tests/provider-validation.test.mjs`, `package.json` | `npx tsc --noEmit` clean; ESLint clean; `npm test` 27/27; emulator shows farmer login → “Become a provider” → onboarding form. Publish blocked until migration 007 is applied |
+| 2026-12-10 | Applied migration 007 and fixed the publish blocker: PostgREST `upsert` on `provider_services` tried to UPDATE the PK columns (not granted) → “permission denied”. Replaced with read-then-write; provider lookup/creation made duplicate-safe; removed 4 empty duplicate drafts | `services/provider.ts`, `services/supabase.js`, `app/provider/become.tsx` | Emulator: publish “Sadik Machinery” (tractor Tk 1500/acre) → workspace → Offers toggle off/on updates the DB → Home shows “Provider workspace”. Server: published provider appears in `nearby_providers` as `anon`; unpublished draft does not |
 
 **Verification commands used this session**
 
@@ -209,8 +210,8 @@ in-app sign-up returns no session until it is disabled.
 2. ✅ **Schema applied in one paste**: `supabase/setup-demo.sql`; providers/services already seeded (100 / 210).
 3. ✅ **Auth proven from the terminal**: `check-auth` passes for both demo accounts.
 4. ✅ **App verified on the device**: demo login and the saved-land flow confirmed (2026-12-10).
-5. 🟡 **Provider self-serve implemented** (`app/provider/*`, migration 007): apply `20261208000100_provider_selfserve.sql`, then run the §6 provider script on the emulator.
-6. **Run the provider-flow test script** (`docs/next-session.md` §6) and record the results.
+5. ✅ **Provider self-serve verified** (`app/provider/*`, migration 007): publish, offers, availability and draft RLS exercised on the emulator (2026-12-10).
+6. 🟡 **Provider-flow script** (`docs/next-session.md` §6): steps 1–10 pass; step 11 (draft resume after relaunch) and the farmer-card tap still to be ticked.
 7. **Stretch only if green**: thin job tracking (accept → job → complete → farmer confirm).
 8. Re-run `npm run check-roads` against the live project and record the one-way + road ≥ straight-line assertions.
 9. Fix any layout issues found on 360×640 and on a large screen.
@@ -240,3 +241,4 @@ in-app sign-up returns no session until it is disabled.
 | 2026-12-07 | Added the 8 Dec instruction file (`docs/next-session.md`), one-paste schema bundle, and locked the provider self-serve scope |
 | 2026-12-10 | Live Supabase project migrated and verified; demo accounts created; R0.2 merged to `master` and tagged `r0.2-demo`; opened the R0.3a branch |
 | 2026-12-10 | R0.3a provider self-serve implemented (migration 007, provider data layer, `/provider` workspace, offers/availability, validation tests); migration 007 pending on the live DB |
+| 2026-12-10 | R0.3a verified live on the emulator after fixing the PostgREST upsert permission error; draft RLS proven server-side; documented G-27 (owner uniqueness) |

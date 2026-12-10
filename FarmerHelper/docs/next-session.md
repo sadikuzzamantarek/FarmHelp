@@ -160,11 +160,11 @@ Use `docs/demo-runbook.md` §5. Minimum:
 ## 5. Implement provider self-serve (locked scope)
 
 > **Status 2026-12-10:** steps 5.1–5.8 are implemented on
-> `feat/r03-provider-selfserve` (`npx tsc --noEmit` clean, ESLint clean,
-> `npm test` 27/27, emulator shows “Become a provider” → onboarding form).
-> **Remaining:** apply migration 007 to the live project (SQL editor), then run
-> the §6 provider script and record the results below. The checkboxes stay as the
-> test checklist.
+> `feat/r03-provider-selfserve` and **verified on the emulator** against the
+> migrated live DB: publish, offers, availability toggle and draft RLS all work
+> (`npx tsc --noEmit` clean, ESLint clean, `npm test` 27/27).
+> Remaining: the farmer-side card tap (§6 step 6) and the draft-after-relaunch
+> check (§6 step 11). The checkboxes below record what was exercised.
 
 ### Goal
 
@@ -290,8 +290,8 @@ applied), or re-run the whole bundle (idempotent).
 `nearby_providers_road` are `security invoker` (no `security definer`), so the
 new `providers` RLS policy already hides drafts from other users during matching.
 
-- [ ] Migration applied
-- [ ] `select id, name, published, owner_id from providers limit 3;` shows
+- [x] Migration applied
+- [x] `select id, name, published, owner_id from providers limit 3;` shows
       seeded rows with `published = true`, `owner_id = null`
 
 ---
@@ -319,7 +319,7 @@ const providers = Object.fromEntries(
 );
 ```
 
-- [ ] `tsc` still passes (types are `any` in these JS files, so no new types needed)
+- [x] `tsc` still passes (types are `any` in these JS files, so no new types needed)
 
 ---
 
@@ -445,7 +445,7 @@ export async function setOfferAvailability(
 }
 ```
 
-- [ ] File created and `tsc` passes
+- [x] File created and `tsc` passes
 
 ---
 
@@ -476,7 +476,7 @@ export async function setOfferAvailability(
 Keep the existing “Provider inbox” link when `isProvider` is true, or replace it
 with the workspace link above (workspace includes the inbox).
 
-- [ ] Home shows the right CTA for guest / draft / published provider
+- [x] Home shows the right CTA for guest / draft / published provider
 
 ---
 
@@ -511,8 +511,8 @@ router.push("/provider/offers");
 router.push("/provider/profile");
 ```
 
-- [ ] `/provider` still opens the inbox
-- [ ] Offers/Profile links appear
+- [x] `/provider` still opens the inbox
+- [x] Offers/Profile links appear
 
 ---
 
@@ -553,8 +553,8 @@ router.push("/provider/profile");
   years when present.
 - Add a small “Unverified (demo)” chip (verification is a pilot concern).
 
-- [ ] A draft can be created, published, and re-opened
-- [ ] Offers show the right price/availability
+- [x] A draft can be created, published, and re-opened
+- [x] Offers show the right price/availability
 - [ ] Provider card shows description
 
 ---
@@ -597,9 +597,9 @@ negative min charge. Then update `package.json`:
 "test": "node --test tests/units.test.mjs tests/booking-status.test.mjs tests/provider-validation.test.mjs"
 ```
 
-- [ ] `npm test` passes
-- [ ] `npx tsc --noEmit` passes
-- [ ] ESLint on changed files passes
+- [x] `npm test` passes (27/27)
+- [x] `npx tsc --noEmit` passes
+- [x] ESLint on changed files passes
 
 ---
 

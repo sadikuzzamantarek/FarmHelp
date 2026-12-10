@@ -151,25 +151,56 @@ export async function listMyOffers(providerId: string): Promise<ProviderOffer[]>
 /**
  * Create or update one offer. `price` is per acre for tractor/sprayer and per
  * kg for seed — the same contract as the seed data and the matching engine.
+ *
+ * This is a read-then-write instead of a PostgREST upsert on purpose: an
+ * `ON CONFLICT DO UPDATE` also tries to UPDATE the key columns
+ * (`provider_id`, `service_type`), which the owner grant deliberately does not
+ * allow — the database answered "permission denied" instead of upserting.
  */
 export async function upsertOffer(
   providerId: string,
   offer: ProviderOfferInput,
 ): Promise<ProviderOffer> {
-  const { data, error } = await client()
+  const supabase = client();
+  const columns =
+    "provider_id, service_type, price, available, min_charge, notes, seed_varieties";
+
+  const { data: existing, error: readError } = await supabase
     .from("provider_services")
-    .upsert(
-      {
-        provider_id: providerId,
-        service_type: offer.service_type,
+    .select("provider_id")
+    .eq("provider_id", providerId)
+    .eq("service_type", offer.service_type)
+    .maybeSingle();
+  if (readError) throw readError;
+
+  if (existing) {
+    const { data, error } = await supabase
+      .from("provider_services")
+      .update({
         price: offer.price,
         available: offer.available ?? true,
         min_charge: offer.min_charge ?? null,
         notes: offer.notes ?? null,
-      },
-      { onConflict: "provider_id,service_type" },
-    )
-    .select("provider_id, service_type, price, available, min_charge, notes, seed_varieties")
+      })
+      .eq("provider_id", providerId)
+      .eq("service_type", offer.service_type)
+      .select(columns)
+      .single();
+    if (error) throw error;
+    return data as ProviderOffer;
+  }
+
+  const { data, error } = await supabase
+    .from("provider_services")
+    .insert({
+      provider_id: providerId,
+      service_type: offer.service_type,
+      price: offer.price,
+      available: offer.available ?? true,
+      min_charge: offer.min_charge ?? null,
+      notes: offer.notes ?? null,
+    })
+    .select(columns)
     .single();
   if (error) throw error;
   return data as ProviderOffer;
