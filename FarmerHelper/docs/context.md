@@ -28,9 +28,9 @@
 | Backend | Supabase: Postgres + PostGIS + pgRouting |
 | Local backend (proposed) | Supabase CLI stack in Docker: Postgres/PostGIS/pgRouting + PostgREST + Studio |
 | Fallback backend | `json-server` serving `db.geo.json` + client-side Haversine ranking |
-| Current stage | R0.2 demo slice implemented 2026-12-07: email/password auth, saved lands (point + typed area), booking request + provider inbox; migrations added; road routing SQL corrected to honour one-way streets. Live auth not yet verified against a database. |
-| Git branch (last checked) | `feat/r02-demo-booking` |
-| Last context update | 2026-12-07 |
+| Current stage | **R0.2 merged to `master` and verified live (2026-12-10).** Email/password auth, saved lands (point + typed area), booking request + provider inbox, 6 migrations applied to the Supabase dev project, road routing live with the one-way fix. Next slice: R0.3a provider self-serve. |
+| Git branch (last checked) | `master` (R0.2 merged, tag `r0.2-demo`); work branch `feat/r03-provider-selfserve` |
+| Last context update | 2026-12-10 |
 
 ---
 
@@ -40,15 +40,13 @@
 
 | Item | Value |
 |---|---|
-| Date | 2026-12-07 |
-| Branch | `feat/r02-demo-booking` |
-| Current focus | Handoff for Tue 8 Dec on the main machine: verify the demo slice, then implement provider self-serve (one-screen profile + offer + publish) |
-| Code changes this session | Docs/handoff only: added `docs/next-session.md`, generated `supabase/setup-demo.sql` from the 6 migrations, added `scripts/build-schema-bundle.js` + `npm run db:bundle`, and locked the 8 Dec provider scope. No app-code changes in this session. |
-| Files created | `supabase/migrations/*` (6 files), `supabase/setup-demo.sql` (generated), `contexts/auth.tsx`, `services/auth.ts`, `services/lands.ts`, `services/bookings.ts`, `utils/units.ts`, `utils/bookingStatus.ts`, `components/land-form-modal.tsx`, `components/booking-form-modal.tsx`, `app/auth.tsx`, `app/lands.tsx`, `app/bookings.tsx`, `app/provider.tsx`, `scripts/create-demo-accounts.js`, `scripts/check-auth.js`, `scripts/build-schema-bundle.js`, `tests/units.test.mjs`, `tests/booking-status.test.mjs`, `docs/demo-runbook.md`, `docs/next-session.md` |
-| Files edited | `app/_layout.tsx`, `app/(tabs)/index.tsx`, `features/map/map-screen.tsx`, `features/map/provider-details.tsx`, `contexts/app-theme.tsx`, `services/supabase.js`, `package.json`, `scripts/build-roads.js`, `scripts/check-roads.js`, `supabase/schema.sql`, `supabase/routing-schema.sql` |
-| Verification | `npx tsc --noEmit` passed; ESLint on all changed files passed; `npm test` 17/17 passed; `npm run check-auth` fails fast with a clear message because the configured project host does not resolve. **No device/build was run.** |
-| Known blocker | The `.env` project URL (`kodsqtpchprbxupbobsu.supabase.co`) does **not resolve**, so live auth/RLS is unverified. Create/reactivate a Supabase project, apply `supabase/setup-demo.sql`, seed, and run `npm run check-auth`. Road data is also missing locally (git-ignored) until `npm run build-roads`. |
-| Next recommended action | Follow `docs/next-session.md` step by step on the main machine (setup → verify → provider self-serve), then record results in `docs/progress.md` |
+| Date | 2026-12-10 |
+| Branch | `master` (R0.2 merged, tag `r0.2-demo`); active branch `feat/r03-provider-selfserve` |
+| Current focus | R0.3a provider self-serve (FR-14 MVP): profile, one offer, publish, availability — scope already written in `docs/next-session.md` §5 |
+| Code changes this session | Merge/none: `feat/r02-demo-booking` fast-forwarded into `master`, pushed, tagged `r0.2-demo`; new branch `feat/r03-provider-selfserve` created. Docs corrected after live verification. |
+| Verification | Live Supabase project reachable and fully migrated (7 tables + `road_*`); 100 providers / 210 offers / 33,220 vertices / 34,159 edges; `npm run create-demo-accounts` created both demo logins and linked `Provider_0`; `npm run check-auth` passes for farmer and provider; `nearby_providers` and `nearby_providers_road` both return 200 as a signed-in user (road 1.78 km vs Haversine 1.59 km); `npx tsc --noEmit` clean; `npm test` 17/17. User confirmed demo login and the land feature on the Android emulator. |
+| Known blocker | None. `docs/setup-demo.sql` is already applied to the live project. Email confirmation is still **ON** in the dev project — disable it before in-app sign-up demos (demo logins themselves work). |
+| Next recommended action | Implement R0.3a from `docs/next-session.md` §5 (migration 7 → data layer → Home CTA → `app/provider/*` screens → validation/tests → device script §6), then merge to `master` and tag `r0.3a`. |
 
 ### Next session scope (locked 2026-12-08)
 
@@ -92,9 +90,11 @@ Key design decisions locked: single hub on `providers` (reuse `lat/lng`),
 - [x] Add unit + booking-status tests (`npm test`, 17 passing).
 - [x] Add demo account + auth check scripts and the demo runbook.
 - [x] Prepare the 8 Dec handoff: `docs/next-session.md`, `supabase/setup-demo.sql`, `npm run db:bundle`.
-- [ ] Apply the migrations + seed on a live project (blocked: the `.env` project host no longer resolves).
-- [ ] User verification of the demo slice and the provider self-serve flow on the main Android machine (Tue 8 Dec).
-- [ ] Rebuild the road graph (`npm run build-roads` → upload) so road mode works again.
+- [x] Apply the migrations + seed on a live project (done 2026-12-10; `setup-demo.sql` applied, 100 providers / 210 offers confirmed).
+- [x] Merge R0.2 into `master` and tag `r0.2-demo` (2026-12-10, fast-forward, pushed).
+- [x] User verification of the demo slice on the Android machine — demo login and saved-land flow confirmed working (2026-12-10).
+- [x] Road mode available — the graph was already uploaded to the live project (33,220 vertices / 34,159 edges); no local rebuild needed.
+- [ ] Re-run `npm run check-roads` against the live project to record the one-way + road ≥ straight-line assertions.
 - [x] Persist the theme choice on native (AsyncStorage).
 - [ ] Provider self-serve prototype (FR-14/FR-17A): one-screen profile + offer + publish — steps in `docs/next-session.md` §5.
 - [ ] Full booking lifecycle: counter-offer, expiry job, chat, job tracking.
@@ -616,11 +616,11 @@ analyze road_edges;
 | G-17 | Simulator screen still uses the old light-themed UI | Style mismatch in a demo | Reskin after the farmer flow is stable |
 | G-18 | ✅ Fixed 2026-11-16 — tapping a marker, best card or result row opens provider details | — | — |
 | G-19 | ✅ Partly fixed 2026-12-07 — provider phone lives in `user_profiles.phone` and is revealed via `booking_contact()` only after acceptance | — | Add a phone field to the provider onboarding form (R0.3) |
-| G-20 | Existing Supabase projects need the migrations + reseed | Live seed prices fall back to the base price until then | Apply `supabase/migrations/*` + `npm run seed-supabase` |
-| G-21 | Provider onboarding wizard is not built; demo accounts are linked by script | Real providers cannot self-serve yet | FR-14/FR-17A (next prototype step) |
+| G-20 | ✅ Resolved 2026-12-10 — live project migrated and seeded; seed varieties present | — | — |
+| G-21 | Provider onboarding wizard is not built; demo accounts are linked by script | Real providers cannot self-serve yet | FR-14/FR-17A — next slice (`docs/next-session.md` §5) |
 | G-22 | Booking is a demo slice only: no counter-offer, expiry job, chat, job tracking, ratings | Not yet the FR-09 acceptance path | Extend after device verification |
-| G-23 | Live auth/RLS is unverified; the `.env` project host (`kodsqtpchprbxupbobsu`) does not resolve | Cannot demo login until a project is created/reactivated | `docs/demo-runbook.md` §1–3 |
-| G-24 | Road graph files are git-ignored and absent from this copy | Road mode unavailable until rebuilt | `npm run build-roads` → `upload-roads` |
+| G-23 | ✅ Resolved 2026-12-10 — the project host resolves, keys are valid, and `check-auth` passes for both demo accounts | — | — |
+| G-24 | ✅ Resolved 2026-12-10 — the road graph is already uploaded to the live project; local `road-data.*` remain git-ignored by design | — | — |
 | G-25 | Saved lands are point + typed area only | No polygon, marks, photos, crop history (FR-19.1/19.3/19.4) | Add after the booking demo is verified |
 
 ### Explicit non-goals right now
@@ -719,6 +719,7 @@ Add new decisions here (and to `doc.md` §12 if requirements change).
 | 2026-11-16 | 0.6 | Fixed Android release build: `expo-font` `style: "regular"` is invalid (AAPT fontStyle enum); changed `app.json` to `"normal"` and patched the generated `xml_bangla_font.xml`. `:app:processReleaseResources` now passes | AI draft for Sadik |
 | 2026-12-07 | 0.7 | R0.2 demo slice: 6 versioned migrations (incl. pgRouting `directed := true` fix), email/password auth with persisted session, saved lands MVP, booking request + provider inbox with price snapshots and RLS, unit/status tests, demo-account + auth-check scripts, demo runbook. Live auth blocked by an unreachable project host | AI implementation for Sadik |
 | 2026-12-07 | 0.8 | Locked the Tue 8 Dec provider self-serve scope; added `docs/next-session.md` (step-by-step handoff), generated `supabase/setup-demo.sql`, added `npm run db:bundle`. No app-code changes | AI draft for Sadik |
+| 2026-12-10 | 0.9 | Live Supabase project migrated with `setup-demo.sql` and verified: demo logins created, `check-auth` passes for farmer and provider, both distance RPCs return 200 (road 1.78 km vs Haversine 1.59 km), graph already uploaded. R0.2 fast-forwarded into `master`, pushed, tagged `r0.2-demo`; branch `feat/r03-provider-selfserve` created. Closed G-20/G-23/G-24. Noted email confirmation is still ON in the dev project | AI for Sadik, device check by Sadik |
 
 ---
 

@@ -29,8 +29,8 @@
 | Release | Theme | Status | Notes |
 |---|---|---|---|
 | R0.1 | Map + matching + road routing prototype | ✅ | Existing prototype, unchanged this session |
-| R0.2 (UI shell) | Tile-first Home, service-aware Map, seed catalogue, provider details, light/dark theme | 🟡 | Code complete; needs `npm run android` check by the user |
-| R0.2 (data) | Auth, saved lands, validation, offline cache | 🟡 | Demo slice done: email/password auth, saved lands (point + area), booking request, provider inbox. GPS, offline cache and Bangla pending |
+| R0.2 (UI shell) | Tile-first Home, service-aware Map, seed catalogue, provider details, light/dark theme | ✅ | User confirmed the map-driven land flow on the emulator (2026-12-10) |
+| R0.2 (data) | Auth, saved lands, validation, offline cache | ✅ | Demo slice live: email/password auth, saved lands, booking request, provider inbox. GPS, offline cache and Bangla pending |
 | R0.3 | Provider profile + onboarding + booking | 🚧 | Provider inbox prototype works; onboarding wizard and full booking lifecycle not started |
 | R0.4 | Job tracking, ratings, notifications | ⬜ | Not started |
 | R0.5 | NASA/soil insight + crop suggestion | ⬜ | Not started |
@@ -43,7 +43,7 @@
 | Feature | Status | Where | Notes |
 |---|---|---|---|
 | Provider discovery + ranking | ✅ | `utils/geoEngine.js`, Supabase RPCs | Working prototype |
-| Road-distance routing + polyline | ✅ | `supabase/migrations/…routing_schema`, `services/supabase.js` | Working prototype; one-way fix needs a `check-roads` run |
+| Road-distance routing + polyline | 🟡 | `supabase/migrations/…routing_schema`, `services/supabase.js` | Live RPCs verified (road 1.78 km vs Haversine 1.59 km); `check-roads` assertions not yet re-run |
 | Haversine / json-server fallback | ✅ | `services/geoClient.js` | Working prototype |
 | Simulator screen | ✅ | `app/(tabs)/simulate.jsx` | Untouched; still light-themed |
 | Tile-first Home screen | 🟡 | `app/(tabs)/index.tsx` | New |
@@ -56,17 +56,17 @@
 | Skeleton loading + retry | 🟡 | `components/skeleton.tsx`, map route/screen | No blank screens or full-screen spinner |
 | Light/dark theme toggle | ✅ | `contexts/app-theme.tsx`, `components/theme-toggle.tsx` | Persisted on native (AsyncStorage) and web |
 | Supabase offers loaded for markers/fallback | 🟡 | `services/supabase.js`, `services/geoClient.js` | Fixes G-04 |
-| Auth / profiles / roles | 🟡 | `contexts/auth.tsx`, `services/auth.ts`, `app/auth.tsx`, `supabase/migrations/…user_profiles` | Email + password; session persists; live check pending |
-| Saved lands (point + area) | 🟡 | `app/lands.tsx`, `components/land-form-modal.tsx`, `services/lands.ts` | Save from map, reuse, edit, archive |
+| Auth / profiles / roles | ✅ | `contexts/auth.tsx`, `services/auth.ts`, `app/auth.tsx`, `supabase/migrations/…user_profiles` | Email + password; session persists; live sign-in verified for both demo accounts |
+| Saved lands (point + area) | ✅ | `app/lands.tsx`, `components/land-form-modal.tsx`, `services/lands.ts` | Save from map, reuse, edit, archive; user-confirmed on the emulator 2026-12-10 |
 | Land area units | ✅ | `utils/units.ts`, `tests/units.test.mjs` | acre/decimal/bigha/hectare; 9 tests |
 | Booking request + price snapshot | 🟡 | `components/booking-form-modal.tsx`, `services/bookings.ts`, migration 006 | Requested → Accepted/Declined/Cancelled |
 | Farmer bookings screen | 🟡 | `app/bookings.tsx` | Status, cancel, contact after acceptance |
 | Provider inbox | 🟡 | `app/provider.tsx` | RLS-owned requests, accept/decline |
-| Provider self-serve (profile/offers/publish) | ⬜ | planned → `docs/next-session.md` §5 | Locked for Tue 8 Dec |
+| Provider self-serve (profile/offers/publish) | ⬜ | planned → `docs/next-session.md` §5 | Next slice (branch `feat/r03-provider-selfserve`) |
 | Booking status rules | ✅ | `utils/bookingStatus.ts`, `tests/booking-status.test.mjs` | 8 tests |
-| Demo accounts + auth check | 🟡 | `scripts/create-demo-accounts.js`, `scripts/check-auth.js` | Needs a live project to pass |
-| Versioned DB migrations | 🟡 | `supabase/migrations/` | 6 files; apply on a live project |
-| One-way road routing fix | 🟡 | migration 003, `supabase/routing-schema.sql` (history) | Needs `check-roads` after upload |
+| Demo accounts + auth check | ✅ | `scripts/create-demo-accounts.js`, `scripts/check-auth.js` | Both demo logins created; `check-auth` passes for farmer and provider |
+| Versioned DB migrations | ✅ | `supabase/migrations/` | 6 files applied to the live project via `setup-demo.sql` |
+| One-way road routing fix | 🟡 | migration 003, `supabase/routing-schema.sql` (history) | Applied live; `npm run check-roads` assertions still to be recorded |
 | Saved lands + marks | 🟡 | — | Point + area only; polygon/marks pending |
 | NASA/soil + crop suggestion | ⬜ | — | R0.5 |
 | Automated tests | 🟡 | `tests/` | 17 unit tests (units, booking status); no CI/integration tests yet |
@@ -104,6 +104,8 @@
 | 2026-12-07 | Made one-way handling consistent end to end: `oneway=-1` now blocks the forward direction in `build-roads`, `road_distance_km` uses the traversed `agg_cost` (not the forward cost), and `check-roads` asserts road ≥ straight line | `scripts/build-roads.js`, migration 003, `scripts/check-roads.js` | `node --check` + tsc + tests passed; needs a graph rebuild + live check |
 | 2026-12-07 | Prepared the Tue 8 Dec handoff: step-by-step instruction file, one-paste schema bundle and a bundle generator script | `docs/next-session.md`, `supabase/setup-demo.sql`, `scripts/build-schema-bundle.js`, `package.json` | `npm run db:bundle` generated 6 migrations; no app-code changes |
 | 2026-12-07 | Added `npm test`, demo account creation and an auth/RLS check script; wrote the Monday demo runbook | `tests/*`, `scripts/create-demo-accounts.js`, `scripts/check-auth.js`, `docs/demo-runbook.md` | `npm test` 17/17 passed; `check-auth` fails fast on the dead project URL |
+| 2026-12-10 | Applied `setup-demo.sql` to the live Supabase project, created both demo accounts, linked `Provider_0`, and verified auth/RLS + both distance RPCs | `supabase/setup-demo.sql` (applied), `scripts/create-demo-accounts.js`, `scripts/check-auth.js` | `check-auth` passes for farmer + provider; `nearby_providers` and `nearby_providers_road` return 200; user confirmed login + saved land on the emulator |
+| 2026-12-10 | Merged R0.2 into `master` (fast-forward) and tagged it; opened `feat/r03-provider-selfserve` | `docs/context.md`, `docs/progress.md` | `git merge --ff-only` clean; `npx tsc --noEmit` clean; `npm test` 17/17 |
 
 **Verification commands used this session**
 
@@ -118,6 +120,20 @@ node --check scripts/*.js                 # passed
 No `npx expo start` / `npm run android` was run. Live auth/RLS could not be
 exercised because `.env` points at `kodsqtpchprbxupbobsu.supabase.co`, which
 does not resolve. Follow `docs/demo-runbook.md` on the Android machine.
+
+**Verification commands used 2026-12-10 (live project)**
+
+```bash
+npm run create-demo-accounts                      # farmer + provider created, Provider_0 linked
+npm run check-auth -- --email farmer.demo@farmhelper.test --password "FarmDemo123!"
+npm run check-auth -- --email provider.demo@farmhelper.test --password "FarmDemo123!"
+npx tsc --noEmit                                  # passed
+npm test                                          # 17/17 passed
+git merge --ff-only origin/feat/r02-demo-booking  # fast-forward, pushed, tagged r0.2-demo
+```
+
+Email confirmation is still **ON** in the dev project: the demo logins work, but
+in-app sign-up returns no session until it is disabled.
 
 ---
 
@@ -187,14 +203,14 @@ does not resolve. Follow `docs/demo-runbook.md` on the Android machine.
 
 **Follow `docs/next-session.md` — it is the step-by-step version of this list.**
 
-1. **Create/reactivate the Supabase project** and update `.env` (the current host does not resolve).
-2. **Apply the schema in one paste**: `npm run db:bundle` → paste `supabase/setup-demo.sql` into the SQL editor; then `npm run seed-supabase` and `npm run create-demo-accounts`.
-3. **Prove auth from the terminal**: `npm run check-auth -- --email farmer.demo@farmhelper.test --password "FarmDemo123!"` (then the provider account).
-4. **Rebuild the app** (`npm install` → `npx expo prebuild --platform android` → `npm run android`) and run the device script in `docs/demo-runbook.md` §5.
-5. **Implement provider self-serve** (locked scope, `docs/next-session.md` §5): profile + offers + publish + availability + “Become a provider”.
+1. ✅ **Supabase project is live** (`.env` host resolves, keys valid, migrations applied).
+2. ✅ **Schema applied in one paste**: `supabase/setup-demo.sql`; providers/services already seeded (100 / 210).
+3. ✅ **Auth proven from the terminal**: `check-auth` passes for both demo accounts.
+4. ✅ **App verified on the device**: demo login and the saved-land flow confirmed (2026-12-10).
+5. **Implement provider self-serve** (locked scope, `docs/next-session.md` §5): profile + offers + publish + availability + “Become a provider” — branch `feat/r03-provider-selfserve`.
 6. **Run the provider-flow test script** (`docs/next-session.md` §6) and record the results.
 7. **Stretch only if green**: thin job tracking (accept → job → complete → farmer confirm).
-8. **Rebuild the road graph** (`npm run build-roads` → upload → `check-roads`) and confirm one-way routing + road ≥ straight line.
+8. Re-run `npm run check-roads` against the live project and record the one-way + road ≥ straight-line assertions.
 9. Fix any layout issues found on 360×640 and on a large screen.
 10. Then extend booking: counter-offer, expiry job, chat, ratings; add GPS (`expo-location`) and the offline cache.
 
@@ -220,3 +236,4 @@ does not resolve. Follow `docs/demo-runbook.md` on the Android machine.
 | 2026-11-16 | Created this tracker; recorded the tile-first Home + service-filtered Map + light/dark theme session |
 | 2026-12-07 | Recorded the demo slice: migrations, email/password auth, saved lands, booking request, farmer bookings, provider inbox, tests, demo runbook |
 | 2026-12-07 | Added the 8 Dec instruction file (`docs/next-session.md`), one-paste schema bundle, and locked the provider self-serve scope |
+| 2026-12-10 | Live Supabase project migrated and verified; demo accounts created; R0.2 merged to `master` and tagged `r0.2-demo`; opened the R0.3a branch |
