@@ -42,6 +42,14 @@
       ],
       "@maplibre/maplibre-react-native",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "FarmHelper uses your location to place your land and provider hub on the map. You can also pick a point manually.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": false
+        }
+      ],
+      [
         "expo-font",
         {
           "fonts": ["./assets/font/BanglaFont.ttf"],

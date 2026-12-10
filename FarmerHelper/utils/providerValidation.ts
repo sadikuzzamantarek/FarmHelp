@@ -1,3 +1,10 @@
+import {
+  DEMO_LAT_MAX,
+  DEMO_LAT_MIN,
+  DEMO_LNG_MAX,
+  DEMO_LNG_MIN,
+} from "./geoBounds.ts";
+
 /**
  * Provider form validation (FR-14 MVP).
  *
@@ -6,10 +13,7 @@
  */
 
 /** The demo area bounds: Rangpur grid + margin (mirrors the land checks). */
-export const DEMO_LAT_MIN = 20.5;
-export const DEMO_LAT_MAX = 26.8;
-export const DEMO_LNG_MIN = 88.0;
-export const DEMO_LNG_MAX = 92.8;
+export { DEMO_LAT_MIN, DEMO_LAT_MAX, DEMO_LNG_MIN, DEMO_LNG_MAX };
 
 export type ProviderFormValues = {
   name: string;
