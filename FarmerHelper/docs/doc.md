@@ -279,7 +279,8 @@ flowchart LR
 | Area                                  | Current state                                                                                                            | Evidence / files                                      |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
 | App shell                             | Expo Router with tabs; Home is the farmer service launcher; Explore is hidden                                          | `app/(tabs)/index.tsx`, `app/(tabs)/explore.tsx`      |
-| Map screen                            | MapLibre map, provider markers, center crosshair, booking options card, best/candidate results, road polyline            | `app/(tabs)/map.tsx`                                  |
+| Map screen                            | MapLibre map, provider markers, center crosshair, booking options card, best/candidate results, road polyline; GPS button + tappable coordinate pill            | `app/(tabs)/map.tsx`                                  |
+| Location input                        | One `LocationPicker` (GPS / map crosshair / manual lat-lng) used by the farmer search point and the provider hub; permission on tap only, no background tracking | `components/location-*`, `services/location.ts`       |
 | Simulator                             | Form-based scenario runner with timing output                                                                            | `app/(tabs)/simulate.jsx`                             |
 | Tab configuration                     | Home, Find (map) and Simulator explicitly configured; Explore hidden with `href: null`                                      | `app/(tabs)/_layout.tsx`                              |
 | Matching (server road)                | `nearby_providers_road` RPC via pgr_dijkstra                                                                             | `services/supabase.js`, `supabase/routing-schema.sql` |
@@ -2040,6 +2041,7 @@ PSP_API_KEY=...                       # future, Edge Function secret
 | 0.3     | 2026-11-16 | AI draft for Sadik | Added FR-01.10 seed varieties; added `provider_services.seed_varieties`; documented the seed catalogue + variety-aware pricing in the context/progress docs |
 | 0.4     | 2026-12-07 | AI implementation for Sadik | Demo slice: email/password auth + `user_profiles`; saved lands (point + area); booking request + provider inbox; versioned migrations and one-way routing fix; updated §2.6, §3.1 statuses, §5.2 schema and §12 decisions |
 | 0.5     | 2026-12-10 | AI implementation for Sadik | R0.3a provider self-serve MVP: migration 007 (profile columns, publish state, owner RLS/column grants, offer `min_charge`/`notes`), `/provider` workspace (inbox/offers/profile), one-screen publish, draft filtering, provider sheet description + “Unverified (demo)”; updated §2.6, §3.1 (FR-04/10/14/17), §5.2 schema/RLS |
+| 0.6     | 2026-12-11 | AI implementation for Sadik | Shared location picker (GPS / map crosshair / manual lat-lng) for the farmer search point and the provider hub; `expo-location` foreground-only config, lazy picker map, demo-area validation, permission-denied fallback; updated §2.6 |
 
 
 ### Appendix F — Traceability: your 10 feature requests

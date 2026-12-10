@@ -28,8 +28,8 @@
 | Backend | Supabase: Postgres + PostGIS + pgRouting |
 | Local backend (proposed) | Supabase CLI stack in Docker: Postgres/PostGIS/pgRouting + PostgREST + Studio |
 | Fallback backend | `json-server` serving `db.geo.json` + client-side Haversine ranking |
-| Current stage | **R0.2 merged to `master` and verified live; R0.3a provider self-serve is code-complete AND verified on the emulator against the migrated live DB (2026-12-10).** Auth, saved lands, booking request + provider inbox, road routing, and one-screen provider publish (profile + one offer + availability + draft RLS) all work. |
-| Git branch (last checked) | `feat/r03-provider-selfserve`; `master` = R0.2 (tag `r0.2-demo`) |
+| Current stage | **R0.2 merged to `master` and verified live; R0.3a provider self-serve verified; location picker (GPS / map / manual) implemented and verified on the emulator (2026-12-11).** Auth, saved lands, booking request + provider inbox, road routing, one-screen provider publish and one shared location picker for farmers, guests and providers all work. |
+| Git branch (last checked) | `feat/location-picker` (off `master` @ `d8b1a3f`); `master` = R0.2 + R0.3a |
 | Last context update | 2026-12-10 |
 
 ---
@@ -40,13 +40,13 @@
 
 | Item | Value |
 |---|---|
-| Date | 2026-12-10 (later session) |
-| Branch | `feat/r03-provider-selfserve` (off `master` @ `3be50f0`) |
-| Current focus | R0.3a provider self-serve (FR-14 MVP) — **code complete, migration pending on the live DB** |
-| Code changes this session | Migration 007, `services/provider.ts`, `components/form-field.tsx`, `app/provider/{_layout,become,profile,offers}.tsx`, provider read shapes + draft filtering, Home “Become a provider” CTA, “Unverified (demo)” chip + description on the provider sheet, validation + 10 tests, docs. Follow-up fix: offer upsert became read-then-write (PostgREST upsert tried to UPDATE the PK columns), and provider lookup/creation is now duplicate-safe. |
-| Verification | `npx tsc --noEmit` clean; ESLint clean; `npm test` **27/27**. Migration 007 applied. **Emulator (Pixel 6a), full loop:** farmer login → “Finish provider setup” → publish “Sadik Machinery” (tractor Tk 1500/acre) → workspace → Offers toggles availability both ways in the DB → Home shows “Provider workspace” → match with budget 10000 lists 55 providers → centre pin opens the sheet with description, address, 5 yrs, “UNVERIFIED (DEMO)” chip, Tk 1500/acre → **Request booking → Send request created a `Requested` booking with the provider UUID (7500 Tk)** (test row deleted after the check). Server: published provider appears in `nearby_providers` as `anon`; unpublished draft disappears. |
-| Known blocker | None. Follow-ups: G-26 (no per-variety seed prices for app-created offers), G-27 (no DB-level unique `owner_id`). |
-| Next recommended action | Commit/push the fix → merge `feat/r03-provider-selfserve` to `master` and tag `r0.3a` → start R0.3b (thin job tracking or the booking thread). |
+| Date | 2026-12-11 |
+| Branch | `feat/location-picker` (off `master` → R0.3a merged) |
+| Current focus | Location input for every role: GPS, map crosshair and manual lat/lng through one shared picker |
+| Code changes this session | `expo-location` + config plugin; `services/location.ts` (permission/services/timeout/last-known/accuracy); `components/location-picker.tsx` (GPS / Map / Manual sheet), `location-map.tsx` (lazy native map), `location-card.tsx` (provider hub row); `utils/geoBounds.ts`; map screen GPS button + tappable coordinate pill; provider `become`/`profile` use the picker instead of raw lat/lng inputs; `constants/map-styles.ts`; docs |
+| Verification | `npx tsc --noEmit` clean; ESLint clean; `npm test` 27/27. **Emulator (Pixel 6a AVD), real dev build after `expo prebuild` + `gradlew installDebug`:** GPS moved the map to the simulated fix (25.7559, 89.2461) and updated the coordinate pill; manual entry moved it to 25.7000, 89.2752; an out-of-area pair was blocked with the demo-area message; provider hub **GPS → map preview → pan → “Use this hub”** showed source “Picked on map” and persisted to Supabase (lat 25.7538209 / lng 89.2461333); denying permission showed the inline error + **Open app settings** and left map/manual usable. |
+| Known blocker | None. Two native notes: adding `expo-location` requires `expo prebuild` + a rebuilt dev client (done), and the Android “Location Accuracy” prompt is suppressed via `mayShowUserSettingsDialog: false`. |
+| Next recommended action | Commit + push `feat/location-picker`, merge to `master`, then continue with R0.3b (job tracking or the booking thread). |
 
 ### Next session scope (locked 2026-12-08)
 
@@ -96,7 +96,8 @@ Key design decisions locked: single hub on `providers` (reuse `lat/lng`),
 - [x] Road mode available — the graph was already uploaded to the live project (33,220 vertices / 34,159 edges); no local rebuild needed.
 - [ ] Re-run `npm run check-roads` against the live project to record the one-way + road ≥ straight-line assertions.
 - [x] Persist the theme choice on native (AsyncStorage).
-- [x] Provider self-serve prototype (FR-14/FR-17A): one-screen profile + offer + publish — implemented and verified on the emulator (2026-12-10)
+- [x] Shared location picker: GPS, map crosshair and manual coordinates for the farmer search point and the provider hub (verified 2026-12-11)
+- [ ] Optional follow-ups: remember the last location (AsyncStorage), reverse geocode the address, draggable pin instead of the crosshair
 - [x] Apply migration 007 to the live DB and run the provider publish/offers/availability flow on the emulator
 - [x] Farmer-side check: the new provider’s sheet shows description, address, experience and “Unverified (demo)”; a booking request was created with the provider UUID and then deleted (test row)
 - [ ] Optional: provider-side inbox screenshot for the app-created provider (query path already covered by `Provider_0`).
@@ -178,12 +179,16 @@ FarmerHelper/
 │   ├── service-tile.tsx          # Home service tile (icon + label + unit)
 │   ├── theme-toggle.tsx          # One-tap light/dark switch
 │   ├── skeleton.tsx              # Pulsing placeholder blocks
+│   ├── location-picker.tsx       # GPS / map / manual picker (one shared sheet)
+│   ├── location-map.tsx          # Lazy-loaded MapLibre map for the picker
+│   ├── location-card.tsx         # Provider hub row (open the picker)
 │   ├── form-field.tsx            # Theme-aware label + input (provider forms)
 │   └── ...                       # Expo template primitives
 ├── constants/
 │   ├── services.ts               # Service catalogue driving Home tiles + map filter
 │   ├── seeds.ts                  # Seed varieties + demo price ranges
 │   ├── app-theme.ts              # FarmHelper light/dark palettes + withAlpha()
+│   ├── map-styles.ts             # OpenFreeMap light/dark style URLs
 │   └── theme.ts                  # Expo template colours/fonts
 ├── contexts/
 │   ├── app-theme.tsx             # ThemeProvider + useAppTheme()
@@ -201,9 +206,11 @@ FarmerHelper/
 │   ├── auth.ts                   # email/password auth + profile
 │   ├── lands.ts                  # saved-lands CRUD
 │   ├── bookings.ts               # booking requests + contact RPC
-│   └── provider.ts               # provider self-serve (draft/offers/publish)
+│   ├── provider.ts               # provider self-serve (draft/offers/publish)
+│   └── location.ts               # GPS wrapper (permission, timeout, accuracy)
 ├── utils/
 │   ├── geoEngine.js              # Haversine + ranking (current engine)
+│   ├── geoBounds.ts              # demo-area bounds, lat/lng parsing + formatting
 │   ├── providerValidation.ts     # provider form rules (unit tested)
 │   └── farmMatchEngine.js        # Legacy synthetic-grid Dijkstra (reference only)
 ├── supabase/
@@ -426,9 +433,17 @@ Timeouts: Supabase requests 8 s, axios 5 s. A failed first road probe caches Hav
 ```bash
 npm install
 npx expo start        # Expo Go — MapLibre will not work
-npm run android       # Android dev build — required for MapLibre
+npm run android       # Android dev build — required for MapLibre + expo-location
+npx expo prebuild --platform android   # after adding/changing a native module
 npm run web           # Web preview
 npm run lint          # ESLint
+```
+
+Emulator GPS for testing the location picker:
+
+```bash
+adb emu geo fix 89.2752 25.7439   # note: longitude first, then latitude
+# or: emulator Extended Controls → Location → set + send
 ```
 
 ### Data / backend
@@ -657,6 +672,12 @@ Payments, real-time fleet tracking, crop advice, government integration, full of
 - **One provider per account is enforced in the app, not the DB.** `fetchProviderByOwner` orders by `created_at` + `limit 1`, and `/provider/become` re-reads before inserting (G-27).
 - **Seed IDs are duplicated deliberately:** `constants/seeds.ts` (UI) and `scripts/lib/seed-varieties.js` (data generation) must list the same 8 IDs. `provider_services.seed_varieties` uses the same JSON keys.
 - **Provider self-serve (R0.3a):** one provider row per account (`providers.owner_id`), `published` on the row, one offer per service. New rows get a generated text id and start `published = false`.
+- **Location policy (2026-12-11):** GPS, the map crosshair and manual coordinates all just move the camera — the crosshair is the single source of truth. Nothing is committed until **Use this point**.
+- **Permission is requested only on an explicit tap.** Never auto-prompt on launch. A denial must leave the map + manual entry usable, with an inline explanation and **Open settings**. No background location is requested or configured.
+- **`LocationPicker` is the only location UI.** Provider hub, map search point and (future) land point all use it, so GPS/map/manual behaviour cannot drift.
+- **The picker's map is lazy-loaded** (`components/location-map.tsx`) for the same reason as `app/(tabs)/map.tsx`: MapLibre is a native module. Never import MapLibre into a provider/farmer screen directly.
+- **GPS accuracy is shown, not hidden** (`±N m`), and a fix older than the session is never reused. A failed/timed-out fix degrades to map/manual with a toast.
+- **Demo-area bounds live in `utils/geoBounds.ts`** and are shared by provider validation and the picker. Points outside Bangladesh are blocked before any write.
 - **The `providers` map is keyed by display name, not id.** Seeded rows use the id as the name, which hid this for a long time. Anything that writes to the database (booking, offers) must use `provider.id`; `features/map/provider-details.tsx` resolves it from the row, and `map-screen` accepts either key or id for lookups.
 - **Drafts are hidden by RLS, not by app code.** `nearby_providers*` run as the caller, so “public read providers” (`published = true or owner_id = auth.uid()`) filters drafts during matching. `services/geoClient.js` also drops `published === false` rows so an owner's draft never becomes a farmer pin.
 - **Never send `id`, `owner_id`, or `published` on provider insert.** `id` is defaulted, `owner_id` defaults to `auth.uid()`, and the insert policy forces `published = false`.
@@ -718,6 +739,9 @@ Add new decisions here (and to `doc.md` §12 if requirements change).
 | 2026-12-10 | One hub per provider by reusing `providers.lat/lng` | No new table for the MVP; `provider_hubs` + equipment arrive with FR-14.2/FR-18 | `provider_hubs` table now |
 | 2026-12-10 | Self-served providers show an “Unverified (demo)” badge; seeded rows keep “Demo provider” | Verification needs documents/field agents (FR-14.8); honesty rule R-02/R-26 | Hide verification state |
 | 2026-12-10 | A seed offer published in-app uses the base per-kg price (no variety prices) | The one-screen form has no variety editor yet; matching already handles the legacy fallback | Add per-variety prices now |
+| 2026-12-11 | One shared `LocationPicker` (GPS / map / manual) for providers, farmers and guests | Same behaviour everywhere; one place for permission and validation rules | Separate pickers per screen |
+| 2026-12-11 | GPS is a starting point, not a lock: the user refines on the map before confirming | Coarse GPS (±5–20 m) is rarely exact enough for a plot or hub; map+zoom gives metre-level control | Confirm directly on the GPS fix |
+| 2026-12-11 | No reverse geocoding, no background tracking in this slice | Keeps the build small and avoids online/accuracy edge cases; address stays typed by the provider | Add `reverseGeocodeAsync` + autofill |
 
 ### Open decisions (see `doc.md` §12 for full list)
 
@@ -751,6 +775,7 @@ Add new decisions here (and to `doc.md` §12 if requirements change).
 | 2026-12-10 | 1.0 | R0.3a provider self-serve code: migration 007 (profile columns, publish state, owner RLS + column grants, offer extras), `services/provider.ts`, `app/provider/{index,become,profile,offers}.tsx` + layout, Home CTA (Become/Finish/Workspace), draft filtering, provider sheet description + “Unverified (demo)”, form validation + 10 tests (27 total). `tsc`/ESLint clean; emulator shows the new flow. Migration 007 still to be applied before publish can be tested | AI for Sadik |
 | 2026-12-10 | 1.1 | Migration 007 applied; publish failed with “permission denied” because PostgREST `upsert` rewrites the PK columns. Fixed by read-then-write in `upsertOffer`, made provider lookup duplicate-safe, cleaned 4 empty duplicate drafts. Verified on the emulator: publish (Sadik Machinery, tractor Tk 1500/acre), offers, availability toggle both ways, Home → “Provider workspace”; server-side draft RLS proven. Added G-27 (owner uniqueness) | AI for Sadik |
 | 2026-12-10 | 1.2 | Farmer-side loop verified: match → centre pin → sheet (description/address/5 yrs/UNVERIFIED) → Request booking created a `Requested` booking with the provider **uuid** (7500 Tk, deleted after the test). Fixed the map-key/id bug: seeded rows made “name == id” hide that the map keyed providers by name, which would have stored a name in `bookings.provider_id` for self-served providers | AI for Sadik |
+| 2026-12-11 | 1.3 | Location input for every role: `expo-location` + config plugin (foreground only), `services/location.ts`, shared `LocationPicker` (GPS / Map / Manual), lazy `location-map`, `location-card` in the provider screens, `utils/geoBounds`, map GPS button + tappable coordinate pill, emulator GPS test (last-known + High accuracy, suppressed the Android accuracy dialog). Verified end-to-end incl. denial path and hub persistence | AI for Sadik |
 
 ---
 

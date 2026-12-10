@@ -63,6 +63,7 @@
 | Farmer bookings screen | 🟡 | `app/bookings.tsx` | Status, cancel, contact after acceptance |
 | Provider inbox | 🟡 | `app/provider.tsx` | RLS-owned requests, accept/decline |
 | Provider self-serve (profile/offers/publish) | ✅ | `app/provider/*`, `services/provider.ts`, migration 007 | Verified on the emulator 2026-12-10: publish, offers, availability toggle, draft RLS, Home CTA states |
+| Location picker (GPS / map / manual) | ✅ | `components/location-*`, `services/location.ts`, `utils/geoBounds.ts` | Verified on the emulator 2026-12-11: GPS fix, manual entry, map pan+confirm, hub persistence, denial path |
 | Provider form validation | ✅ | `utils/providerValidation.ts`, `tests/provider-validation.test.mjs` | 10 tests (27 total) |
 | Booking status rules | ✅ | `utils/bookingStatus.ts`, `tests/booking-status.test.mjs` | 8 tests |
 | Demo accounts + auth check | ✅ | `scripts/create-demo-accounts.js`, `scripts/check-auth.js` | Both demo logins created; `check-auth` passes for farmer and provider |
@@ -110,6 +111,7 @@
 | 2026-12-10 | Implemented R0.3a provider self-serve: migration 007, provider data layer, Home CTA, `/provider` workspace (inbox/offers/profile), one-screen publish, draft filtering, provider sheet description + unverified demo badge, validation tests | `supabase/migrations/20261208000100_provider_selfserve.sql`, `services/provider.ts`, `components/form-field.tsx`, `app/provider/*`, `contexts/auth.tsx`, `app/(tabs)/index.tsx`, `services/supabase.js`, `services/geoClient.js`, `features/map/provider-details.tsx`, `utils/providerValidation.ts`, `tests/provider-validation.test.mjs`, `package.json` | `npx tsc --noEmit` clean; ESLint clean; `npm test` 27/27; emulator shows farmer login → “Become a provider” → onboarding form. Publish blocked until migration 007 is applied |
 | 2026-12-10 | Applied migration 007 and fixed the publish blocker: PostgREST `upsert` on `provider_services` tried to UPDATE the PK columns (not granted) → “permission denied”. Replaced with read-then-write; provider lookup/creation made duplicate-safe; removed 4 empty duplicate drafts | `services/provider.ts`, `services/supabase.js`, `app/provider/become.tsx` | Emulator: publish “Sadik Machinery” (tractor Tk 1500/acre) → workspace → Offers toggle off/on updates the DB → Home shows “Provider workspace”. Server: published provider appears in `nearby_providers` as `anon`; unpublished draft does not |
 | 2026-12-10 | Fixed the provider key/id mismatch: the map keys providers by display name, so the sheet passed the name to booking (hidden by seeded rows where name == id). The sheet now resolves `provider.id`; map lookups accept key or id | `features/map/provider-details.tsx`, `features/map/map-screen.tsx` | Emulator: centre pin → sheet (description/address/experience/UNVERIFIED) → Request booking created a `Requested` booking with the provider **uuid** and 7500 Tk; row deleted after the check |
+| 2026-12-11 | Added the shared location picker: `expo-location` (foreground only) + config plugin, permission/timeout/last-known wrapper, GPS/Map/Manual sheet, lazy picker map, provider hub card, map GPS button + coordinate pill, shared geo bounds | `package.json`, `app.json`, `services/location.ts`, `components/location-{picker,map,card}.tsx`, `utils/geoBounds.ts`, `constants/map-styles.ts`, `app/provider/{become,profile}.tsx`, `features/map/map-screen.tsx`, `tsconfig.json` | `expo prebuild` + `gradlew installDebug`; emulator: GPS → 25.7559/89.2461, manual → 25.7000/89.2752, out-of-area blocked, provider hub pan+confirm persisted to Supabase, denial shows inline error + Open settings; tsc/ESLint clean, 27/27 tests |
 
 **Verification commands used this session**
 
@@ -188,7 +190,7 @@ in-app sign-up returns no session until it is disabled.
 | UI-02 | Simulator screen is still the old light-themed UI | Visible style mismatch when demoing | Reskin after the main flow is stable |
 | UI-03 | The App still contains Expo template components (`explore`, `modal`, themed primitives) | Unused code and duplicate palettes | Remove after the farmer flow replaces them |
 | UI-04 | ✅ Fixed 2026-11-16 — tapping a pin, best card or result row opens provider details | — | — |
-| UI-05 | No "use my location" button (no `expo-location` installed) | Farmer must pan the map | Add `expo-location` when the data layer is built |
+| UI-05 | ✅ Fixed 2026-12-11 — GPS button on the map + a shared picker (GPS / map / manual) for the search point and the provider hub | — | — |
 | UI-06 | Only three services exist; the "More services" tile is a placeholder | Expected for now | Add entries to `constants/services.ts` as services are agreed |
 | UI-07 | No Bangla strings yet | Demo path is English | Add `i18n/` and Bangla labels for Home + Map first |
 | UI-08 | The map does not exist in Expo Go (MapLibre is a native module) | Map tab shows a build notice; use `npm run android` | Expected: the app must be tested in its own dev build |
@@ -244,3 +246,4 @@ in-app sign-up returns no session until it is disabled.
 | 2026-12-10 | R0.3a provider self-serve implemented (migration 007, provider data layer, `/provider` workspace, offers/availability, validation tests); migration 007 pending on the live DB |
 | 2026-12-10 | R0.3a verified live on the emulator after fixing the PostgREST upsert permission error; draft RLS proven server-side; documented G-27 (owner uniqueness) |
 | 2026-12-10 | Farmer-side provider card + booking verified; fixed the map name-vs-id bug that would have booked self-served providers with the wrong id |
+| 2026-12-11 | Location picker (GPS / map / manual) for the map search point and the provider hub, verified on the emulator incl. the permission-denied path |
