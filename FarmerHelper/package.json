@@ -17,7 +17,7 @@
     "db:bundle": "node ./scripts/build-schema-bundle.js",
     "create-demo-accounts": "node ./scripts/create-demo-accounts.js",
     "check-auth": "node ./scripts/check-auth.js",
-    "test": "node --test tests/units.test.mjs tests/booking-status.test.mjs",
+    "test": "node --test tests/units.test.mjs tests/booking-status.test.mjs tests/provider-validation.test.mjs",
     "build-roads": "node ./scripts/build-roads.js",
     "upload-roads": "node ./scripts/upload-roads.js",
     "check-roads": "node ./scripts/check-roads.js"

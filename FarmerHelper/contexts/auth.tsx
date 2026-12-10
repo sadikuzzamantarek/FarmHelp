@@ -26,7 +26,18 @@ import { fetchProviderByOwner } from "@/services/supabase";
  * Phone OTP is deferred until an SMS provider is budgeted.
  */
 
-type ProviderLink = { id: string; name: string; lat: number; lng: number };
+type ProviderLink = {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  /** False while the owner has not published yet (draft). */
+  published: boolean;
+  description: string | null;
+  address: string | null;
+  yearsExperience: number | null;
+  serviceRadiusKm: number | null;
+};
 
 type AuthContextValue = {
   /** True once the stored session has been restored (or Supabase is absent). */
@@ -76,6 +87,14 @@ function toProviderLink(row: any): ProviderLink | null {
     name: row.name,
     lat: Number(row.lat),
     lng: Number(row.lng),
+    // Older databases have no `published` column; treat those rows as public.
+    published: row.published !== false,
+    description: row.description ?? null,
+    address: row.address ?? null,
+    yearsExperience:
+      row.years_experience == null ? null : Number(row.years_experience),
+    serviceRadiusKm:
+      row.service_radius_km == null ? null : Number(row.service_radius_km),
   };
 }
 

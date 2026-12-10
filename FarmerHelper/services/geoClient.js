@@ -136,8 +136,11 @@ export async function loadGeoContext() {
       }),
     ]);
     const offersByProvider = groupOffersByProvider(offers);
+    // Drafts (published = false) belong to their owner only; a provider's own
+    // draft must never show up as a farmer-facing pin.
+    const visible = rows.filter((r) => r.published !== false);
     const providers = Object.fromEntries(
-      rows.map((r) => [
+      visible.map((r) => [
         r.name || r.id,
         { ...r, services: offersByProvider[r.id] ?? {} },
       ]),

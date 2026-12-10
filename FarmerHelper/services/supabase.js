@@ -46,15 +46,27 @@ export function getSupabase() {
 
 export const isSupabaseConfigured = () => getSupabase() !== null;
 
-/** All providers (id/name/lat/lng) — used for map markers. */
+/**
+ * All providers — used for map markers and the client fallback.
+ *
+ * The profile columns arrive with migration 007. Until that migration is
+ * applied (older database), fall back to the base shape instead of breaking
+ * the whole map.
+ */
 export async function fetchAllProviders() {
   const client = getSupabase();
   if (!client) throw new Error("Supabase is not configured (.env)");
-  const { data, error } = await client
+
+  const extended = await client
     .from("providers")
-    .select("id, name, lat, lng");
-  if (error) throw error;
-  return data;
+    .select(
+      "id, name, lat, lng, description, address, languages, years_experience, published",
+    );
+  if (!extended.error) return extended.data ?? [];
+
+  const base = await client.from("providers").select("id, name, lat, lng");
+  if (base.error) throw extended.error;
+  return base.data ?? [];
 }
 
 /**
@@ -65,13 +77,24 @@ export async function fetchProviderByOwner(userId) {
   const client = getSupabase();
   if (!client) throw new Error("Supabase is not configured (.env)");
   if (!userId) return null;
-  const { data, error } = await client
+
+  const extended = await client
+    .from("providers")
+    .select(
+      "id, name, lat, lng, owner_id, description, address, languages, " +
+        "years_experience, service_radius_km, published",
+    )
+    .eq("owner_id", userId)
+    .maybeSingle();
+  if (!extended.error) return extended.data ?? null;
+
+  const base = await client
     .from("providers")
     .select("id, name, lat, lng, owner_id")
     .eq("owner_id", userId)
     .maybeSingle();
-  if (error) throw error;
-  return data ?? null;
+  if (base.error) throw extended.error;
+  return base.data ?? null;
 }
 
 /**
