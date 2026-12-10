@@ -12,6 +12,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { FormField } from "@/components/form-field";
+import { LocationCard } from "@/components/location-card";
+import { LocationPicker, sourceLabel } from "@/components/location-picker";
 import { Skeleton } from "@/components/skeleton";
 import { useAppTheme } from "@/contexts/app-theme";
 import { useAuth } from "@/contexts/auth";
@@ -24,6 +26,7 @@ import {
   parseOptionalNumber,
   validateProviderForm,
 } from "@/utils/providerValidation";
+import type { LatLng } from "@/utils/geoBounds";
 
 const LANGUAGES = [
   { id: "bn", label: "বাংলা" },
@@ -43,8 +46,9 @@ export default function ProviderProfileScreen() {
   const [yearsText, setYearsText] = useState("");
   const [radiusText, setRadiusText] = useState("15");
   const [languages, setLanguages] = useState<string[]>(["bn", "en"]);
-  const [latText, setLatText] = useState("");
-  const [lngText, setLngText] = useState("");
+  const [hub, setHub] = useState<LatLng>({ lat: 25.7439, lng: 89.2752 });
+  const [hubSource, setHubSource] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -58,8 +62,8 @@ export default function ProviderProfileScreen() {
         : String(providerLink.yearsExperience),
     );
     setRadiusText(String(providerLink.serviceRadiusKm ?? 15));
-    setLatText(String(providerLink.lat));
-    setLngText(String(providerLink.lng));
+    setHub({ lat: providerLink.lat, lng: providerLink.lng });
+    setHubSource("Saved hub");
   }, [providerLink]);
 
   const toggleLanguage = (id: string) => {
@@ -75,8 +79,8 @@ export default function ProviderProfileScreen() {
   const save = async () => {
     if (!providerLink) return;
 
-    const lat = Number(latText.replace(",", "."));
-    const lng = Number(lngText.replace(",", "."));
+    const lat = hub.lat;
+    const lng = hub.lng;
     const yearsExperience = parseOptionalNumber(yearsText);
     const serviceRadiusKm = Number(radiusText.replace(",", "."));
 
@@ -239,6 +243,19 @@ export default function ProviderProfileScreen() {
               </View>
 
               <Text style={[styles.label, { color: colors.textMuted }]}>
+                Hub location
+              </Text>
+              <LocationCard
+                label="Provider hub"
+                location={hub}
+                source={hubSource}
+                onPress={() => setPickerOpen(true)}
+              />
+              <Text style={[styles.coordHint, { color: colors.textMuted }]}>
+                Farmers see the road distance from their land to this point.
+              </Text>
+
+              <Text style={[styles.label, { color: colors.textMuted }]}>
                 Languages
               </Text>
               <View style={styles.chipRow}>
@@ -269,25 +286,6 @@ export default function ProviderProfileScreen() {
                     </Pressable>
                   );
                 })}
-              </View>
-
-              <View style={styles.twoCol}>
-                <View style={styles.col}>
-                  <FormField
-                    label="Latitude"
-                    keyboardType="numeric"
-                    value={latText}
-                    onChangeText={setLatText}
-                  />
-                </View>
-                <View style={styles.col}>
-                  <FormField
-                    label="Longitude"
-                    keyboardType="numeric"
-                    value={lngText}
-                    onChangeText={setLngText}
-                  />
-                </View>
               </View>
             </View>
 
@@ -331,6 +329,19 @@ export default function ProviderProfileScreen() {
           </>
         )}
       </ScrollView>
+
+      <LocationPicker
+        visible={pickerOpen}
+        initial={hub}
+        title="Provider hub"
+        confirmLabel="Use this hub"
+        onClose={() => setPickerOpen(false)}
+        onPick={(picked) => {
+          setHub({ lat: picked.lat, lng: picked.lng });
+          setHubSource(sourceLabel(picked.source));
+          setPickerOpen(false);
+        }}
+      />
     </View>
   );
 }
@@ -362,6 +373,7 @@ const styles = StyleSheet.create({
   },
   twoCol: { flexDirection: "row", gap: 10 },
   col: { flex: 1 },
+  coordHint: { fontSize: 11, lineHeight: 15, marginTop: 8 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
   choiceChip: {
     borderWidth: 1,

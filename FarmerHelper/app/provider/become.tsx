@@ -12,6 +12,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { FormField } from "@/components/form-field";
+import { LocationCard } from "@/components/location-card";
+import { LocationPicker, sourceLabel } from "@/components/location-picker";
 import { Skeleton } from "@/components/skeleton";
 import { withAlpha } from "@/constants/app-theme";
 import {
@@ -35,6 +37,7 @@ import {
   parseOptionalNumber,
   validateProviderForm,
 } from "@/utils/providerValidation";
+import type { LatLng } from "@/utils/geoBounds";
 
 /** Matches services/geoClient.DEFAULT_CENTER (Rangpur). */
 const DEFAULT_HUB = { lat: 25.7439, lng: 89.2752 };
@@ -63,15 +66,20 @@ export default function BecomeProviderScreen() {
   const [priceText, setPriceText] = useState("");
   const [minChargeText, setMinChargeText] = useState("");
   const [notes, setNotes] = useState("");
-  const [latText, setLatText] = useState(String(DEFAULT_HUB.lat));
-  const [lngText, setLngText] = useState(String(DEFAULT_HUB.lng));
+  const [hub, setHub] = useState<LatLng>(DEFAULT_HUB);
+  const [hubSource, setHubSource] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Prefill from the existing draft/profile or from a map handoff.
   useEffect(() => {
     if (params.lat && params.lng) {
-      setLatText(String(params.lat));
-      setLngText(String(params.lng));
+      const lat = Number(params.lat);
+      const lng = Number(params.lng);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        setHub({ lat, lng });
+        setHubSource("From the map");
+      }
     }
     if (!providerLink) return;
     setName(providerLink.name ?? "");
@@ -83,8 +91,8 @@ export default function BecomeProviderScreen() {
         : String(providerLink.yearsExperience),
     );
     setRadiusText(String(providerLink.serviceRadiusKm ?? 15));
-    setLatText(String(providerLink.lat));
-    setLngText(String(providerLink.lng));
+    setHub({ lat: providerLink.lat, lng: providerLink.lng });
+    setHubSource("Saved hub");
   }, [providerLink, params.lat, params.lng]);
 
   const toggleLanguage = (id: string) => {
@@ -106,8 +114,8 @@ export default function BecomeProviderScreen() {
   const isDraft = providerLink != null && providerLink.published === false;
 
   const submit = async () => {
-    const lat = Number(latText.replace(",", "."));
-    const lng = Number(lngText.replace(",", "."));
+    const lat = hub.lat;
+    const lng = hub.lng;
     const yearsExperience = parseOptionalNumber(yearsText);
     const serviceRadiusKm = Number(radiusText.replace(",", "."));
     const price = Number(priceText.replace(",", "."));
@@ -371,26 +379,18 @@ export default function BecomeProviderScreen() {
               </View>
 
               <Text style={[styles.label, { color: colors.textMuted }]}>
-                Hub location (map pin)
+                Hub location
               </Text>
-              <View style={styles.twoCol}>
-                <View style={styles.col}>
-                  <FormField
-                    label="Latitude"
-                    keyboardType="numeric"
-                    value={latText}
-                    onChangeText={setLatText}
-                  />
-                </View>
-                <View style={styles.col}>
-                  <FormField
-                    label="Longitude"
-                    keyboardType="numeric"
-                    value={lngText}
-                    onChangeText={setLngText}
-                  />
-                </View>
-              </View>
+              <LocationCard
+                label="Provider hub"
+                location={hub}
+                source={hubSource}
+                onPress={() => setPickerOpen(true)}
+              />
+              <Text style={[styles.coordHint, { color: colors.textMuted }]}>
+                Farmers see the road distance from their land to this point. Use
+                GPS, drag the map, or type the coordinates.
+              </Text>
             </View>
 
             <View
@@ -517,6 +517,19 @@ export default function BecomeProviderScreen() {
           </>
         )}
       </ScrollView>
+
+      <LocationPicker
+        visible={pickerOpen}
+        initial={hub}
+        title="Provider hub"
+        confirmLabel="Use this hub"
+        onClose={() => setPickerOpen(false)}
+        onPick={(picked) => {
+          setHub({ lat: picked.lat, lng: picked.lng });
+          setHubSource(sourceLabel(picked.source));
+          setPickerOpen(false);
+        }}
+      />
     </View>
   );
 }
@@ -665,6 +678,7 @@ const styles = StyleSheet.create({
   },
   twoCol: { flexDirection: "row", gap: 10 },
   col: { flex: 1 },
+  coordHint: { fontSize: 11, lineHeight: 15, marginTop: 8 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
   choiceChip: {
     flexDirection: "row",

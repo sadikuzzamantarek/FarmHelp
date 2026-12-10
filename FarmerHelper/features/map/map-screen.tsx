@@ -25,7 +25,12 @@ import { Skeleton } from "@/components/skeleton";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BookingFormModal } from "@/components/booking-form-modal";
 import { LandFormModal } from "@/components/land-form-modal";
+import {
+  LocationPicker,
+  type PickedLocation,
+} from "@/components/location-picker";
 import { withAlpha } from "@/constants/app-theme";
+import { MAP_STYLES } from "@/constants/map-styles";
 import {
   SERVICES,
   getService,
@@ -48,15 +53,11 @@ import {
   runGeoMatch,
 } from "@/services/geoClient";
 import { fetchRoadPath } from "@/services/supabase";
+import { getCurrentLocation } from "@/services/location";
 import { getLand, type Land } from "@/services/lands";
 import { haversineKm } from "@/utils/geoEngine";
 import { formatArea } from "@/utils/units";
 import { ProviderDetails } from "./provider-details";
-
-const MAP_STYLES = {
-  light: "https://tiles.openfreemap.org/styles/liberty",
-  dark: "https://tiles.openfreemap.org/styles/dark",
-};
 
 type MdiName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -100,6 +101,8 @@ export default function MapScreen() {
 
   const [providers, setProviders] = useState<any>({});
   const [center, setCenter] = useState<any>(DEFAULT_CENTER);
+  const [locating, setLocating] = useState(false);
+  const [coordinatePickerOpen, setCoordinatePickerOpen] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [status, setStatus] = useState("Loading providers…");
   const [statusTone, setStatusTone] = useState<StatusTone>("loading");
@@ -387,6 +390,40 @@ export default function MapScreen() {
     if (c) setCenter({ lat: c[1], lng: c[0] });
   };
 
+  /** Move the map to the device position; the crosshair stays the origin. */
+  const locateMe = async () => {
+    if (locating) return;
+    setLocating(true);
+    const fix = await getCurrentLocation();
+    setLocating(false);
+
+    if (!fix.ok) {
+      showToast(fix.message, "error");
+      return;
+    }
+
+    cameraRef.current?.flyTo({
+      center: [fix.lng, fix.lat],
+      zoom: 15,
+      duration: 700,
+    });
+    setCenter({ lat: fix.lat, lng: fix.lng });
+    const accuracy =
+      fix.accuracy != null ? ` (±${Math.max(1, Math.round(fix.accuracy))} m)` : "";
+    showToast(`Using your GPS location${accuracy}`, "success");
+  };
+
+  /** A point chosen in the picker just moves the map/crosshair. */
+  const applyPickedLocation = (picked: PickedLocation) => {
+    setCoordinatePickerOpen(false);
+    cameraRef.current?.flyTo({
+      center: [picked.lng, picked.lat],
+      zoom: 15,
+      duration: 700,
+    });
+    setCenter({ lat: picked.lat, lng: picked.lng });
+  };
+
   const runMatch = async () => {
     if (!center) return;
 
@@ -638,6 +675,7 @@ export default function MapScreen() {
         pointerEvents="box-none"
         style={[styles.topBar, { top: insets.top + 8 }]}
       >
+        <View style={styles.topLeft}>
           <View
             pointerEvents="none"
             style={[styles.statusPill, { backgroundColor: colors.overlay }]}
@@ -651,7 +689,52 @@ export default function MapScreen() {
               {status}
             </Text>
           </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Enter coordinates for the search point"
+            onPress={() => setCoordinatePickerOpen(true)}
+            style={[
+              styles.coordPill,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="pencil-outline"
+              size={12}
+              color={colors.primary}
+            />
+            <Text style={[styles.coordPillText, { color: colors.text }]}>
+              {center.lat.toFixed(4)}, {center.lng.toFixed(4)}
+            </Text>
+          </Pressable>
+        </View>
+
         <View style={styles.topActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Use my current location"
+            disabled={locating}
+            onPress={() => void locateMe()}
+            style={[
+              styles.saveLandButton,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                opacity: locating ? 0.6 : 1,
+              },
+            ]}
+          >
+            {locating ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <MaterialCommunityIcons
+                name="crosshairs-gps"
+                size={18}
+                color={colors.primary}
+              />
+            )}
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Save this location as a land"
@@ -1249,6 +1332,16 @@ export default function MapScreen() {
         onClose={() => setBookingProviderId(null)}
         onCreated={() => setBookingProviderId(null)}
       />
+
+      <LocationPicker
+        visible={coordinatePickerOpen}
+        initial={center}
+        initialMode="manual"
+        title="Search from a point"
+        confirmLabel="Move the map here"
+        onClose={() => setCoordinatePickerOpen(false)}
+        onPick={applyPickedLocation}
+      />
     </View>
   );
 }
@@ -1389,6 +1482,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
+  },
+  topLeft: {
+    flexShrink: 1,
+    alignItems: "flex-start",
+    gap: 6,
+  },
+  coordPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  coordPillText: {
+    fontSize: 11,
+    fontWeight: "700",
   },
   statusPill: {
     flexShrink: 1,
