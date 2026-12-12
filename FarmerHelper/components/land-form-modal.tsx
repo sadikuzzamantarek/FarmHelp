@@ -12,10 +12,12 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { InlineNotice } from "@/components/inline-notice";
 import { withAlpha } from "@/constants/app-theme";
 import { useAppTheme } from "@/contexts/app-theme";
 import { useToast } from "@/contexts/toast";
 import { createLand, updateLand, type Land } from "@/services/lands";
+import { landSaveErrorMessage } from "@/utils/sheetFeedback";
 import {
   AREA_UNITS,
   fromAcres,
@@ -51,6 +53,8 @@ export function LandFormModal({
   const [area, setArea] = useState("1");
   const [unit, setUnit] = useState<AreaUnit>("acre");
   const [saving, setSaving] = useState(false);
+  /** Sheet-local feedback: a root-view toast is hidden behind the modal. */
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -77,6 +81,7 @@ export function LandFormModal({
       setUnit("acre");
     }
     setSaving(false);
+    setNotice(null);
   }, [visible, initial]);
 
   const parsedArea = useMemo(
@@ -96,18 +101,19 @@ export function LandFormModal({
   const save = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
-      showToast("Give the land a short name, e.g. North plot.", "error");
+      setNotice("Give the land a short name, e.g. North plot.");
       return;
     }
     if (acres == null) {
-      showToast("Enter a valid land area greater than zero.", "error");
+      setNotice("Enter a valid land area greater than zero.");
       return;
     }
     if (!initial && !location) {
-      showToast("Move the map to your land first.", "error");
+      setNotice("Move the map to your land first.");
       return;
     }
 
+    setNotice(null);
     setSaving(true);
     try {
       if (initial) {
@@ -131,13 +137,7 @@ export function LandFormModal({
       }
       onClose();
     } catch (error: any) {
-      const message = String(error?.message ?? "");
-      showToast(
-        /lat_check|lng_check|check constraint|out of range/i.test(message)
-          ? "That location is outside the demo area (Bangladesh). Move the map inside Rangpur."
-          : message || "Could not save the land",
-        "error",
-      );
+      setNotice(landSaveErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -221,7 +221,10 @@ export function LandFormModal({
               placeholder="North plot"
               placeholderTextColor={colors.textMuted}
               value={name}
-              onChangeText={setName}
+              onChangeText={(value) => {
+                setName(value);
+                if (notice) setNotice(null);
+              }}
               maxLength={60}
               autoFocus={!initial}
             />
@@ -242,7 +245,10 @@ export function LandFormModal({
               placeholder="1"
               placeholderTextColor={colors.textMuted}
               value={area}
-              onChangeText={setArea}
+              onChangeText={(value) => {
+                setArea(value);
+                if (notice) setNotice(null);
+              }}
             />
 
             <View style={styles.unitRow}>
@@ -253,7 +259,10 @@ export function LandFormModal({
                     key={entry.id}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
-                    onPress={() => setUnit(entry.id)}
+                    onPress={() => {
+                      setUnit(entry.id);
+                      if (notice) setNotice(null);
+                    }}
                     style={[
                       styles.unitChip,
                       {
@@ -289,6 +298,8 @@ export function LandFormModal({
                   : "Enter a valid area"}
               </Text>
             </View>
+
+            {notice ? <InlineNotice message={notice} /> : null}
 
             <Pressable
               accessibilityRole="button"

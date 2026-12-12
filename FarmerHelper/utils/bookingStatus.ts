@@ -73,6 +73,19 @@ export function statusLabel(status: BookingStatus): string {
   }
 }
 
+/**
+ * The booking card labels the distance with its source, because a road value
+ * and a straight-line value look identical but mean different things.
+ */
+export function distanceLabel(
+  km: number | null | undefined,
+  kind?: string | null,
+): string {
+  if (km == null || !Number.isFinite(km)) return "—";
+  const value = `${Number(km).toFixed(1)} km`;
+  return kind === "road" ? `${value} by road` : value;
+}
+
 export function statusTone(status: BookingStatus): StatusTone {
   switch (status) {
     case "Accepted":

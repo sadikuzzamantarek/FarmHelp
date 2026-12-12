@@ -25,6 +25,7 @@ import {
 } from "@/services/bookings";
 import {
   canFarmerCancel,
+  distanceLabel,
   effectiveStatus,
   statusLabel,
   statusTone,
@@ -288,11 +289,10 @@ export default function BookingsScreen() {
                     />
                     <Fact
                       icon="map-marker-distance"
-                      text={
-                        booking.distanceKm != null
-                          ? `${booking.distanceKm.toFixed(1)} km`
-                          : "—"
-                      }
+                      text={distanceLabel(
+                        booking.distanceKm,
+                        booking.distanceKind,
+                      )}
                       colors={colors}
                     />
                     <Fact

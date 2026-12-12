@@ -14,7 +14,7 @@ const NOT_CONFIGURED =
 
 const BOOKING_SELECT =
   "id, farmer_id, provider_id, service_type, seed_type, quantity, land_id, " +
-  "distance_km, service_cost_tk, travel_cost_tk, total_cost_tk, price_snapshot, " +
+  "distance_km, distance_kind, service_cost_tk, travel_cost_tk, total_cost_tk, price_snapshot, " +
   "farmer_name, note, status, created_at, responded_at, expires_at, " +
   "provider:providers!bookings_provider_id_fkey(id, name, lat, lng)";
 
@@ -30,6 +30,8 @@ export type Booking = {
   quantity: number;
   landId: string | null;
   distanceKm: number | null;
+  /** "road" or "haversine"; null on requests created before migration 009. */
+  distanceKind: string | null;
   serviceCostTk: number | null;
   travelCostTk: number | null;
   totalCostTk: number | null;
@@ -62,6 +64,7 @@ function normalize(row: any): Booking {
     quantity: Number(row.quantity),
     landId: row.land_id ?? null,
     distanceKm: row.distance_km != null ? Number(row.distance_km) : null,
+    distanceKind: row.distance_kind ?? null,
     serviceCostTk: row.service_cost_tk != null ? Number(row.service_cost_tk) : null,
     travelCostTk: row.travel_cost_tk != null ? Number(row.travel_cost_tk) : null,
     totalCostTk: row.total_cost_tk != null ? Number(row.total_cost_tk) : null,
@@ -82,6 +85,7 @@ export async function createBooking({
   quantity,
   landId,
   distanceKm,
+  distanceKind,
   serviceCostTk,
   travelCostTk,
   totalCostTk,
@@ -95,6 +99,7 @@ export async function createBooking({
   quantity: number;
   landId?: string | null;
   distanceKm?: number | null;
+  distanceKind?: string | null;
   serviceCostTk?: number | null;
   travelCostTk?: number | null;
   totalCostTk?: number | null;
@@ -111,6 +116,7 @@ export async function createBooking({
       quantity,
       land_id: landId ?? null,
       distance_km: distanceKm ?? null,
+      distance_kind: distanceKind ?? null,
       service_cost_tk: serviceCostTk ?? null,
       travel_cost_tk: travelCostTk ?? null,
       total_cost_tk: totalCostTk ?? null,

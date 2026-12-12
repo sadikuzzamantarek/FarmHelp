@@ -12,10 +12,12 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { InlineNotice } from "@/components/inline-notice";
 import { withAlpha } from "@/constants/app-theme";
 import { useAppTheme } from "@/contexts/app-theme";
 import { useToast } from "@/contexts/toast";
 import { createBooking, type Booking } from "@/services/bookings";
+import { bookingSaveErrorMessage } from "@/utils/sheetFeedback";
 
 type BookingFormModalProps = {
   visible: boolean;
@@ -66,11 +68,14 @@ export function BookingFormModal({
 
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  /** Sheet-local feedback: a root-view toast is hidden behind the modal. */
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
       setNote("");
       setSubmitting(false);
+      setNotice(null);
     }
   }, [visible]);
 
@@ -89,9 +94,10 @@ export function BookingFormModal({
   const submit = async () => {
     if (!providerId) return;
     if (unitPrice == null || serviceCost == null || totalCost == null) {
-      showToast("This provider has no valid price for the service.", "error");
+      setNotice("This provider has no valid price for the service.");
       return;
     }
+    setNotice(null);
     setSubmitting(true);
     try {
       const booking = await createBooking({
@@ -101,6 +107,7 @@ export function BookingFormModal({
         quantity,
         landId,
         distanceKm,
+        distanceKind,
         serviceCostTk: serviceCost,
         travelCostTk: travelCost,
         totalCostTk: totalCost,
@@ -128,7 +135,7 @@ export function BookingFormModal({
       onCreated(booking);
       onClose();
     } catch (error: any) {
-      showToast(error?.message ?? "Could not create the booking request", "error");
+      setNotice(bookingSaveErrorMessage(error));
     } finally {
       setSubmitting(false);
     }
@@ -270,7 +277,10 @@ export function BookingFormModal({
               placeholder="e.g. Plough before Friday morning"
               placeholderTextColor={colors.textMuted}
               value={note}
-              onChangeText={setNote}
+              onChangeText={(value) => {
+                setNote(value);
+                if (notice) setNotice(null);
+              }}
               multiline
               maxLength={280}
             />
@@ -279,6 +289,8 @@ export function BookingFormModal({
               The price is a snapshot of today&apos;s demo data. Contact details
               appear after the provider accepts.
             </Text>
+
+            {notice ? <InlineNotice message={notice} /> : null}
 
             <Pressable
               accessibilityRole="button"
