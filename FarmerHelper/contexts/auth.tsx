@@ -18,6 +18,7 @@ import {
   signOut as signOutRequest,
   signUpWithEmail,
   type Profile,
+  type SignupRole,
 } from "@/services/auth";
 import { fetchProviderByOwner } from "@/services/supabase";
 
@@ -58,6 +59,7 @@ type AuthContextValue = {
     password: string;
     name: string;
     phone?: string;
+    role?: SignupRole;
   }) => Promise<{ needsConfirmation: boolean }>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -183,6 +185,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       password: string;
       name: string;
       phone?: string;
+      role?: SignupRole;
     }) => {
       const result = await signUpWithEmail(input);
       if (result.session) await syncSession(result.session);
