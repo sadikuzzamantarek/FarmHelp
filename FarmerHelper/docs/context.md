@@ -28,8 +28,8 @@
 | Backend | Supabase: Postgres + PostGIS + pgRouting |
 | Local backend (proposed) | Supabase CLI stack in Docker: Postgres/PostGIS/pgRouting + PostgREST + Studio |
 | Fallback backend | `json-server` serving `db.geo.json` + client-side Haversine ranking |
-| Current stage | **R0.2 merged to `master` and verified live; R0.3a provider self-serve verified; location picker (GPS / map / manual) implemented and verified on the emulator (2026-12-11).** Auth, saved lands, booking request + provider inbox, road routing, one-screen provider publish and one shared location picker for farmers, guests and providers all work. |
-| Git branch (last checked) | `feat/location-picker` (off `master` @ `d8b1a3f`); `master` = R0.2 + R0.3a |
+| Current stage | **R0.2 + R0.3a verified; location picker verified; sign-up UX with Farmer/Provider choice implemented and verified (13 Dec).** Remaining for sign-up: disable email confirmation in the dashboard (demo) or add SMTP + deep link; apply migration 008 for provider roles. |
+| Git branch (last checked) | `feat/signup-role-onboarding`; `master` = R0.2 + R0.3a + location picker |
 | Last context update | 2026-12-10 |
 
 ---
@@ -40,13 +40,13 @@
 
 | Item | Value |
 |---|---|
-| Date | 2026-12-11 |
-| Branch | `feat/location-picker` (off `master` → R0.3a merged) |
-| Current focus | Location input for every role: GPS, map crosshair and manual lat/lng through one shared picker |
-| Code changes this session | `expo-location` + config plugin; `services/location.ts` (permission/services/timeout/last-known/accuracy); `components/location-picker.tsx` (GPS / Map / Manual sheet), `location-map.tsx` (lazy native map), `location-card.tsx` (provider hub row); `utils/geoBounds.ts`; map screen GPS button + tappable coordinate pill; provider `become`/`profile` use the picker instead of raw lat/lng inputs; `constants/map-styles.ts`; docs |
-| Verification | `npx tsc --noEmit` clean; ESLint clean; `npm test` 27/27. **Emulator (Pixel 6a AVD), real dev build after `expo prebuild` + `gradlew installDebug`:** GPS moved the map to the simulated fix (25.7559, 89.2461) and updated the coordinate pill; manual entry moved it to 25.7000, 89.2752; an out-of-area pair was blocked with the demo-area message; provider hub **GPS → map preview → pan → “Use this hub”** showed source “Picked on map” and persisted to Supabase (lat 25.7538209 / lng 89.2461333); denying permission showed the inline error + **Open app settings** and left map/manual usable. |
-| Known blocker | None. Two native notes: adding `expo-location` requires `expo prebuild` + a rebuilt dev client (done), and the Android “Location Accuracy” prompt is suppressed via `mayShowUserSettingsDialog: false`. |
-| Next recommended action | Commit + push `feat/location-picker`, merge to `master`, then continue with R0.3b (job tracking or the booking thread). |
+| Date | 2026-12-13 |
+| Branch | `feat/signup-role-onboarding` (off `master`, which now includes the location picker) |
+| Current focus | Demo-ready sign-up: Farmer/Provider choice, confirmation state + resend, forgot password, friendly errors, provider role persistence |
+| Code changes this session | `app/auth.tsx` (role chips, “Check your email” card, resend, forgot password, clear-on-type errors), `services/auth.ts` (signup role metadata, signup intent in AsyncStorage, resend/reset, richer error mapping), `contexts/auth.tsx` (role passthrough), migration 008 (provider owner role trigger + backfill), `docs/audit-2026-12-13.md` |
+| Verification | `tsc` clean; ESLint clean; 27/27 tests. **Emulator:** provider sign-up → “Check your email” (intent note) → resend button → after confirmation, sign-in routed **straight to `/provider/become`**. Supabase created the `user_profiles` row via the sign-up trigger. Existing roles backfilled to `['farmer','provider_owner']`. Test account deleted afterwards. |
+| Known blocker | Email confirmation is still **ON**; the dashboard toggle is the remaining demo step. Migration 008 must be applied in the SQL editor for automatic role grants on publish. |
+| Next recommended action | Toggle confirmation off (or configure SMTP + `farmerhelper://auth/callback`), apply migration 008, then merge/tag this branch and start R0.3b (job tracking or booking thread). |
 
 ### Next session scope (locked 2026-12-08)
 
@@ -96,7 +96,9 @@ Key design decisions locked: single hub on `providers` (reuse `lat/lng`),
 - [x] Road mode available — the graph was already uploaded to the live project (33,220 vertices / 34,159 edges); no local rebuild needed.
 - [ ] Re-run `npm run check-roads` against the live project to record the one-way + road ≥ straight-line assertions.
 - [x] Persist the theme choice on native (AsyncStorage).
-- [x] Shared location picker: GPS, map crosshair and manual coordinates for the farmer search point and the provider hub (verified 2026-12-11)
+- [x] Sign-up UX for both roles: Farmer/Provider choice, confirmation state + resend, forgot password, friendly errors (verified 2026-12-13)
+- [ ] Disable email confirmation in the Supabase dashboard for the demo (or configure SMTP + deep link)
+- [ ] Apply migration 008 so publishing grants `provider_owner` automatically
 - [ ] Optional follow-ups: remember the last location (AsyncStorage), reverse geocode the address, draggable pin instead of the crosshair
 - [x] Apply migration 007 to the live DB and run the provider publish/offers/availability flow on the emulator
 - [x] Farmer-side check: the new provider’s sheet shows description, address, experience and “Unverified (demo)”; a booking request was created with the provider UUID and then deleted (test row)
@@ -242,6 +244,7 @@ FarmerHelper/
 │   ├── brainstorm.md             # Early notes (nearly empty)
 │   ├── doc.md                    # Full SRS + working plan
 │   ├── progress.md               # Work log + feature progress + next actions
+│   ├── audit-2026-12-13.md       # State audit: works/partial/missing + free-tier plan
 │   └── context.md                # This file
 ├── package.json                  # Scripts and dependencies
 ├── app.json                      # Expo config
@@ -742,6 +745,9 @@ Add new decisions here (and to `doc.md` §12 if requirements change).
 | 2026-12-11 | One shared `LocationPicker` (GPS / map / manual) for providers, farmers and guests | Same behaviour everywhere; one place for permission and validation rules | Separate pickers per screen |
 | 2026-12-11 | GPS is a starting point, not a lock: the user refines on the map before confirming | Coarse GPS (±5–20 m) is rarely exact enough for a plot or hub; map+zoom gives metre-level control | Confirm directly on the GPS fix |
 | 2026-12-11 | No reverse geocoding, no background tracking in this slice | Keeps the build small and avoids online/accuracy edge cases; address stays typed by the provider | Add `reverseGeocodeAsync` + autofill |
+| 2026-12-13 | Sign-up asks Farmer vs Provider; providers resume into onboarding after confirmation | One tap saved, and the intent survives the email-confirmation gap via AsyncStorage | Let users decide later from Home |
+| 2026-12-13 | `provider_owner` is granted by a DB trigger, not the client | Roles are deliberately not client-writable; the trigger runs as definer on provider insert | Client role update / admin script |
+| 2026-12-13 | For the demo, keep email confirmation OFF (dashboard) instead of building SMTP now | Zero cost, unblocks sign-up today; the deep-link + SMTP path is documented for production | Build the full email flow first |
 
 ### Open decisions (see `doc.md` §12 for full list)
 
@@ -776,6 +782,7 @@ Add new decisions here (and to `doc.md` §12 if requirements change).
 | 2026-12-10 | 1.1 | Migration 007 applied; publish failed with “permission denied” because PostgREST `upsert` rewrites the PK columns. Fixed by read-then-write in `upsertOffer`, made provider lookup duplicate-safe, cleaned 4 empty duplicate drafts. Verified on the emulator: publish (Sadik Machinery, tractor Tk 1500/acre), offers, availability toggle both ways, Home → “Provider workspace”; server-side draft RLS proven. Added G-27 (owner uniqueness) | AI for Sadik |
 | 2026-12-10 | 1.2 | Farmer-side loop verified: match → centre pin → sheet (description/address/5 yrs/UNVERIFIED) → Request booking created a `Requested` booking with the provider **uuid** (7500 Tk, deleted after the test). Fixed the map-key/id bug: seeded rows made “name == id” hide that the map keyed providers by name, which would have stored a name in `bookings.provider_id` for self-served providers | AI for Sadik |
 | 2026-12-11 | 1.3 | Location input for every role: `expo-location` + config plugin (foreground only), `services/location.ts`, shared `LocationPicker` (GPS / Map / Manual), lazy `location-map`, `location-card` in the provider screens, `utils/geoBounds`, map GPS button + tappable coordinate pill, emulator GPS test (last-known + High accuracy, suppressed the Android accuracy dialog). Verified end-to-end incl. denial path and hub persistence | AI for Sadik |
+| 2026-12-13 | 1.4 | Demo-ready sign-up: Farmer/Provider role choice, “Check your email” state + resend, forgot-password trigger, signup intent across confirmation, friendlier auth errors; migration 008 (provider owner role trigger + backfill). Verified on the emulator (sign-up → confirm → sign-in lands on provider onboarding; profile row auto-created); roles backfilled; audit doc added | AI for Sadik |
 
 ---
 

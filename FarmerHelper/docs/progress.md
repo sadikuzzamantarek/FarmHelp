@@ -62,6 +62,7 @@
 | Booking request + price snapshot | 🟡 | `components/booking-form-modal.tsx`, `services/bookings.ts`, migration 006 | Requested → Accepted/Declined/Cancelled |
 | Farmer bookings screen | 🟡 | `app/bookings.tsx` | Status, cancel, contact after acceptance |
 | Provider inbox | 🟡 | `app/provider.tsx` | RLS-owned requests, accept/decline |
+| Auth flow (signup / roles) | 🟡 | `app/auth.tsx`, `services/auth.ts`, `contexts/auth.tsx` | Role choice + confirmation UI + resend + forgot password verified; email confirmation still ON in the dashboard; provider role trigger pending migration 008 |
 | Provider self-serve (profile/offers/publish) | ✅ | `app/provider/*`, `services/provider.ts`, migration 007 | Verified on the emulator 2026-12-10: publish, offers, availability toggle, draft RLS, Home CTA states |
 | Location picker (GPS / map / manual) | ✅ | `components/location-*`, `services/location.ts`, `utils/geoBounds.ts` | Verified on the emulator 2026-12-11: GPS fix, manual entry, map pan+confirm, hub persistence, denial path |
 | Provider form validation | ✅ | `utils/providerValidation.ts`, `tests/provider-validation.test.mjs` | 10 tests (27 total) |
@@ -112,6 +113,7 @@
 | 2026-12-10 | Applied migration 007 and fixed the publish blocker: PostgREST `upsert` on `provider_services` tried to UPDATE the PK columns (not granted) → “permission denied”. Replaced with read-then-write; provider lookup/creation made duplicate-safe; removed 4 empty duplicate drafts | `services/provider.ts`, `services/supabase.js`, `app/provider/become.tsx` | Emulator: publish “Sadik Machinery” (tractor Tk 1500/acre) → workspace → Offers toggle off/on updates the DB → Home shows “Provider workspace”. Server: published provider appears in `nearby_providers` as `anon`; unpublished draft does not |
 | 2026-12-10 | Fixed the provider key/id mismatch: the map keys providers by display name, so the sheet passed the name to booking (hidden by seeded rows where name == id). The sheet now resolves `provider.id`; map lookups accept key or id | `features/map/provider-details.tsx`, `features/map/map-screen.tsx` | Emulator: centre pin → sheet (description/address/experience/UNVERIFIED) → Request booking created a `Requested` booking with the provider **uuid** and 7500 Tk; row deleted after the check |
 | 2026-12-11 | Added the shared location picker: `expo-location` (foreground only) + config plugin, permission/timeout/last-known wrapper, GPS/Map/Manual sheet, lazy picker map, provider hub card, map GPS button + coordinate pill, shared geo bounds | `package.json`, `app.json`, `services/location.ts`, `components/location-{picker,map,card}.tsx`, `utils/geoBounds.ts`, `constants/map-styles.ts`, `app/provider/{become,profile}.tsx`, `features/map/map-screen.tsx`, `tsconfig.json` | `expo prebuild` + `gradlew installDebug`; emulator: GPS → 25.7559/89.2461, manual → 25.7000/89.2752, out-of-area blocked, provider hub pan+confirm persisted to Supabase, denial shows inline error + Open settings; tsc/ESLint clean, 27/27 tests |
+| 2026-12-13 | Merged `feat/location-picker` into `master` and opened `feat/signup-role-onboarding`. Added the demo-ready sign-up flow: Farmer/Provider chips, “Check your email” card with resend, forgot-password trigger, signup intent across the confirmation gap, friendlier auth errors, errors clear on typing. Added migration 008 (trigger grants `provider_owner` + backfill) | `app/auth.tsx`, `services/auth.ts`, `contexts/auth.tsx`, `supabase/migrations/20261213000100_provider_owner_role.sql`, `supabase/setup-demo.sql` (8 migrations), `docs/audit-2026-12-13.md`, docs | Emulator: provider sign-up → confirmation card → (admin-confirmed) sign-in routed straight to `/provider/become`; `user_profiles` row created by the sign-up trigger; `.test`-domain error friendly; test user deleted. Roles backfilled to `['farmer','provider_owner']`; tsc clean, ESLint clean, 27/27 tests |
 
 **Verification commands used this session**
 
@@ -215,7 +217,8 @@ in-app sign-up returns no session until it is disabled.
 4. ✅ **App verified on the device**: demo login and the saved-land flow confirmed (2026-12-10).
 5. ✅ **Provider self-serve verified** (`app/provider/*`, migration 007): publish, offers, availability and draft RLS exercised on the emulator (2026-12-10).
 6. ✅ **Provider-flow script** (`docs/next-session.md` §6): steps 1–10 pass, plus the farmer card tap and a booking request with the provider UUID. Only the provider-inbox screenshot for the app-created provider is optional/unrecorded.
-7. **Stretch only if green**: thin job tracking (accept → job → complete → farmer confirm).
+7. **Demo sign-up**: turn **Confirm email OFF** in Supabase → Authentication → Sign In / Providers (or add SMTP + the `farmerhelper://auth/callback` deep link), then apply migration 008 in the SQL editor so publishing a provider grants `provider_owner`.
+8. **Stretch only if green**: thin job tracking (accept → job → complete → farmer confirm).
 8. Re-run `npm run check-roads` against the live project and record the one-way + road ≥ straight-line assertions.
 9. Fix any layout issues found on 360×640 and on a large screen.
 10. Then extend booking: counter-offer, expiry job, chat, ratings; add GPS (`expo-location`) and the offline cache.
@@ -247,3 +250,4 @@ in-app sign-up returns no session until it is disabled.
 | 2026-12-10 | R0.3a verified live on the emulator after fixing the PostgREST upsert permission error; draft RLS proven server-side; documented G-27 (owner uniqueness) |
 | 2026-12-10 | Farmer-side provider card + booking verified; fixed the map name-vs-id bug that would have booked self-served providers with the wrong id |
 | 2026-12-11 | Location picker (GPS / map / manual) for the map search point and the provider hub, verified on the emulator incl. the permission-denied path |
+| 2026-12-13 | Merged the location picker to `master`; demo-ready sign-up (Farmer/Provider choice, confirmation state + resend, forgot password, friendly errors) verified on the emulator; provider-owner role trigger + backfill (migration 008); 13 Dec audit doc |

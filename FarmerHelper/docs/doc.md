@@ -1917,6 +1917,7 @@ flowchart LR
 | D-32 | Rating model and visibility?                                      | Farmer→provider only / two-way with private provider→farmer | TBD   | Open   |
 | D-33 | Final-year scope cut?                                             | Core / prototype / design-only tiers per 9.8                | TBD   | Open   |
 | D-34 | Retention for chat and location history?                          | Chat 12 mo, location 30 d (initial) / shorter / longer       | TBD   | Open   |
+| D-35 | Demo email confirmation strategy?                                 | Confirmation OFF for the demo; SMTP + `farmerhelper://auth/callback` deep link for production | 2026-12-13 | Decided (demo) |
 
 **Decision log template:** date · decision · rationale · alternatives considered · affected requirements.
 
@@ -2042,6 +2043,7 @@ PSP_API_KEY=...                       # future, Edge Function secret
 | 0.4     | 2026-12-07 | AI implementation for Sadik | Demo slice: email/password auth + `user_profiles`; saved lands (point + area); booking request + provider inbox; versioned migrations and one-way routing fix; updated §2.6, §3.1 statuses, §5.2 schema and §12 decisions |
 | 0.5     | 2026-12-10 | AI implementation for Sadik | R0.3a provider self-serve MVP: migration 007 (profile columns, publish state, owner RLS/column grants, offer `min_charge`/`notes`), `/provider` workspace (inbox/offers/profile), one-screen publish, draft filtering, provider sheet description + “Unverified (demo)”; updated §2.6, §3.1 (FR-04/10/14/17), §5.2 schema/RLS |
 | 0.6     | 2026-12-11 | AI implementation for Sadik | Shared location picker (GPS / map crosshair / manual lat-lng) for the farmer search point and the provider hub; `expo-location` foreground-only config, lazy picker map, demo-area validation, permission-denied fallback; updated §2.6 |
+| 0.7     | 2026-12-13 | AI implementation for Sadik | Demo-ready sign-up: Farmer/Provider choice at sign-up (FR-01/FR-17), “check your email” state with resend and a forgot-password trigger, sign-up intent kept across the confirmation gap so providers land on onboarding, friendlier auth error mapping; `provider_owner` auto-granted by a definer trigger on provider publish + backfill (migration 008). Confirmation is expected OFF for the demo (D-35); SMTP + deep link deferred to production |
 
 
 ### Appendix F — Traceability: your 10 feature requests
