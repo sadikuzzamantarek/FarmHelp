@@ -17,3 +17,8 @@ alter table public.bookings
 
 comment on column public.bookings.distance_kind is
   'Distance source used when the request was created: road or haversine (straight line).';
+
+-- Migration 006 granted INSERT on an explicit column list, so a new column is
+-- not writable until it is granted. Without this the client gets
+-- "permission denied for table bookings" (42501) on every request.
+grant insert (distance_kind) on public.bookings to authenticated;

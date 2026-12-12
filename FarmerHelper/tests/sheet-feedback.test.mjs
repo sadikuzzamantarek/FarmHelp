@@ -45,8 +45,12 @@ test("land save errors keep an unknown message, else a fallback", () => {
 
 test("booking save errors are specific but never raw", () => {
   assert.match(
-    bookingSaveErrorMessage({ message: "permission denied for table bookings" }),
+    bookingSaveErrorMessage({ message: "new row violates row-level security policy" }),
     /sign in again/i,
+  );
+  assert.match(
+    bookingSaveErrorMessage({ message: "permission denied for table bookings" }),
+    /not allowed/i,
   );
   assert.match(
     bookingSaveErrorMessage({ message: "Network request failed" }),
