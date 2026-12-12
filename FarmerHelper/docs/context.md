@@ -30,7 +30,7 @@
 | Fallback backend | `json-server` serving `db.geo.json` + client-side Haversine ranking |
 | Current stage | **R0.2 + R0.3a verified; location picker verified; sign-up UX with Farmer/Provider choice implemented and verified (13 Dec).** Remaining for sign-up: disable email confirmation in the dashboard (demo) or add SMTP + deep link; apply migration 008 for provider roles. |
 | Git branch (last checked) | `feat/signup-role-onboarding`; `master` = R0.2 + R0.3a + location picker |
-| Last context update | 2026-12-10 |
+| Last context update | 2026-12-13 |
 
 ---
 
@@ -46,6 +46,7 @@
 | Code changes this session | `app/auth.tsx` (role chips, “Check your email” card, resend, forgot password, clear-on-type errors), `services/auth.ts` (signup role metadata, signup intent in AsyncStorage, resend/reset, richer error mapping), `contexts/auth.tsx` (role passthrough), migration 008 (provider owner role trigger + backfill), `docs/audit-2026-12-13.md` |
 | Verification | `tsc` clean; ESLint clean; 27/27 tests. **Emulator:** provider sign-up → “Check your email” (intent note) → resend button → after confirmation, sign-in routed **straight to `/provider/become`**. Supabase created the `user_profiles` row via the sign-up trigger. Existing roles backfilled to `['farmer','provider_owner']`. Test account deleted afterwards. |
 | Known blocker | Email confirmation is still **ON**; the dashboard toggle is the remaining demo step. Migration 008 must be applied in the SQL editor for automatic role grants on publish. |
+| Pushed | `master` → `428ea6e` (location picker merge) and `feat/signup-role-onboarding` → `5f4f903` (sign-up + migration 008 + docs), pushed 2026-12-13 |
 | Next recommended action | Toggle confirmation off (or configure SMTP + `farmerhelper://auth/callback`), apply migration 008, then merge/tag this branch and start R0.3b (job tracking or booking thread). |
 
 ### Next session scope (locked 2026-12-08)
@@ -783,6 +784,7 @@ Add new decisions here (and to `doc.md` §12 if requirements change).
 | 2026-12-10 | 1.2 | Farmer-side loop verified: match → centre pin → sheet (description/address/5 yrs/UNVERIFIED) → Request booking created a `Requested` booking with the provider **uuid** (7500 Tk, deleted after the test). Fixed the map-key/id bug: seeded rows made “name == id” hide that the map keyed providers by name, which would have stored a name in `bookings.provider_id` for self-served providers | AI for Sadik |
 | 2026-12-11 | 1.3 | Location input for every role: `expo-location` + config plugin (foreground only), `services/location.ts`, shared `LocationPicker` (GPS / Map / Manual), lazy `location-map`, `location-card` in the provider screens, `utils/geoBounds`, map GPS button + tappable coordinate pill, emulator GPS test (last-known + High accuracy, suppressed the Android accuracy dialog). Verified end-to-end incl. denial path and hub persistence | AI for Sadik |
 | 2026-12-13 | 1.4 | Demo-ready sign-up: Farmer/Provider role choice, “Check your email” state + resend, forgot-password trigger, signup intent across confirmation, friendlier auth errors; migration 008 (provider owner role trigger + backfill). Verified on the emulator (sign-up → confirm → sign-in lands on provider onboarding; profile row auto-created); roles backfilled; audit doc added | AI for Sadik |
+| 2026-12-13 | 1.5 | Work committed in three chunks (auth code, migration 008, docs) and pushed: `master` at `428ea6e`, `feat/signup-role-onboarding` at `5f4f903`. Confirmation toggle + SQL-editor migration 008 remain manual dashboard steps | AI for Sadik |
 
 ---
 
