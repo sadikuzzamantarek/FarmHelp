@@ -48,6 +48,7 @@
 | Known blocker | Email confirmation is still **ON**; the dashboard toggle is the remaining demo step. Migration 008 must be applied in the SQL editor for automatic role grants on publish. |
 | Pushed | `master` → `428ea6e` (location picker merge) and `feat/signup-role-onboarding` → `5f4f903` (sign-up + migration 008 + docs), pushed 2026-12-13 |
 | Next recommended action | Toggle confirmation off (or configure SMTP + `farmerhelper://auth/callback`), apply migration 008, then merge/tag this branch and start R0.3b (job tracking or booking thread). |
+| Report for supervisors | `docs/report/` (Overleaf-ready `main.tex` + 15 emulator screenshots + README). Re-verified the farmer loop while capturing evidence; found one new P2 issue: validation toasts render behind modal sheets, so a rejected `Save land` looks like a dead button. |
 
 ### Next session scope (locked 2026-12-08)
 
@@ -264,6 +265,7 @@ FarmerHelper/
 - `tests/` — `node --test` unit tests
 - `scripts/create-demo-accounts.js`, `scripts/check-auth.js`
 - `docs/demo-runbook.md`, `docs/next-session.md`
+- `docs/report/` — supervisor report (Overleaf-ready LaTeX + screenshots)
 - `supabase/setup-demo.sql` (generated, one-paste setup)
 - `scripts/build-schema-bundle.js` (`npm run db:bundle`)
 
@@ -785,6 +787,7 @@ Add new decisions here (and to `doc.md` §12 if requirements change).
 | 2026-12-11 | 1.3 | Location input for every role: `expo-location` + config plugin (foreground only), `services/location.ts`, shared `LocationPicker` (GPS / Map / Manual), lazy `location-map`, `location-card` in the provider screens, `utils/geoBounds`, map GPS button + tappable coordinate pill, emulator GPS test (last-known + High accuracy, suppressed the Android accuracy dialog). Verified end-to-end incl. denial path and hub persistence | AI for Sadik |
 | 2026-12-13 | 1.4 | Demo-ready sign-up: Farmer/Provider role choice, “Check your email” state + resend, forgot-password trigger, signup intent across confirmation, friendlier auth errors; migration 008 (provider owner role trigger + backfill). Verified on the emulator (sign-up → confirm → sign-in lands on provider onboarding; profile row auto-created); roles backfilled; audit doc added | AI for Sadik |
 | 2026-12-13 | 1.5 | Work committed in three chunks (auth code, migration 008, docs) and pushed: `master` at `428ea6e`, `feat/signup-role-onboarding` at `5f4f903`. Confirmation toggle + SQL-editor migration 008 remain manual dashboard steps | AI for Sadik |
+| 2026-12-13 | 1.6 | Wrote the supervisor report in `docs/report/` (pdfLaTeX, 15 emulator screenshots): working scenarios, FR coverage, evidence, risk register, next steps. Re-verified the farmer loop while capturing: sign-in, land save + reuse, booking request, provider workspace, picker. New finding: toast feedback is hidden behind open modal sheets (P2) | AI for Sadik |
 
 ---
 

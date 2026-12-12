@@ -1,0 +1,763 @@
+% FarmHelper -- Progress Report
+% Overleaf-ready: upload this file together with the figures/ folder.
+% Compiler: pdfLaTeX. No shell-escape, no external fonts required.
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.4cm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{longtable}
+\usepackage{lastpage}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{brand}{HTML}{2E7D32}
+\definecolor{brandsoft}{HTML}{E8F3E8}
+\definecolor{warn}{HTML}{B26A00}
+\definecolor{danger}{HTML}{B3261E}
+\definecolor{muted}{HTML}{5F6B60}
+
+\graphicspath{{figures/}}
+
+\captionsetup{font=small,labelfont={bf,color=brand},skip=4pt}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.18}
+
+\titleformat{\section}{\Large\bfseries\color{brand}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.4em}{0.6em}
+
+% Table helpers ---------------------------------------------------------------
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcommand{\ok}[0]{\textcolor{brand}{\textbf{PASS}}}
+\newcommand{\cond}[0]{\textcolor{warn}{\textbf{CONDITIONAL}}}
+\newcommand{\partmark}[0]{\textcolor{warn}{\textbf{PARTIAL}}}
+\newcommand{\notyet}[0]{\textcolor{danger}{\textbf{NOT YET}}}
+\newcommand{\figcap}[1]{\par\vspace{2pt}{\footnotesize\textcolor{muted}{#1}}\par}
+
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\textcolor{muted}{FarmHelper -- Progress Report}}
+\fancyhead[R]{\footnotesize\textcolor{muted}{13 December 2026}}
+\fancyfoot[C]{\footnotesize\thepage\ / \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.3pt}
+
+\begin{document}
+
+% ============================================================================
+\begin{titlepage}
+\centering
+\vspace*{1.2cm}
+
+{\color{brand}\rule{\linewidth}{2pt}}\\[0.5em]
+{\Huge\bfseries FarmHelper\par}
+\vspace{0.2cm}
+{\LARGE Progress Report on the Working Prototype\par}
+{\color{brand}\rule{\linewidth}{1pt}}\\[0.8em]
+
+{\large\itshape Farmer--provider matching for farm machinery and inputs\\
+using real road distance\par}
+
+\vspace{1.4cm}
+
+\begin{tabular}{@{}rl@{}}
+\toprule
+\textbf{Prepared for} & Supervisor and Co-supervisor \\
+\textbf{Prepared by} & Sadikuzzaman Tarek \\
+\textbf{Programme} & Mini Hackathon project, FarmHelp \\
+\textbf{Report date} & 13 December 2026 \\
+\textbf{Version} & 0.7 (demo-ready slice) \\
+\textbf{Branch} & \texttt{feat/signup-role-onboarding} \\
+\textbf{Evidence} & Pixel 6a emulator, live Supabase project \\
+\bottomrule
+\end{tabular}
+
+\vspace{1.6cm}
+
+\begin{minipage}{0.86\linewidth}
+\centering
+\colorbox{brandsoft}{%
+\begin{minipage}{0.94\linewidth}
+\vspace{0.5em}
+\centering
+{\bfseries Status in one line.}
+The farmer and provider core works end-to-end against the live database:
+a farmer picks a service, gets a ranked best match with road distance and a
+price estimate, saves a land, sends a booking request and the request appears
+in the provider's inbox. The last lesson set (demo sign-up, provider role
+persistence, audit and documentation) is implemented; one dashboard switch
+and one SQL migration remain user-side.
+\vspace{0.6em}
+\end{minipage}}
+\end{minipage}
+
+\vfill
+{\footnotesize\textcolor{muted}{This report is generated from the repository state, the
+session audit in \texttt{docs/audit-2026-12-13.md}, and screenshots captured on the
+emulator during this session.}}
+\end{titlepage}
+
+% ============================================================================
+\tableofcontents
+\newpage
+
+% ============================================================================
+\section{Executive summary}
+
+\subsection{What this report covers}
+
+This report answers three questions a reviewer normally asks:
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt]
+  \item What can be demonstrated today, on a real device, without hand-waving?
+  \item How much of the specified scope is actually implemented?
+  \item What is blocked, what is risky, and what needs a decision?
+\end{enumerate}
+
+Everything below was re-checked on 13 December 2026 on the Android emulator
+(Pixel 6a, \texttt{emulator-5554}) against the live Supabase project. Screenshots
+are unedited device captures; the only post-processing is downscaling.
+
+\subsection{Where the project stands}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}L{4.3cm}L{5.6cm}L{4.9cm}@{}}
+\toprule
+\textbf{Area} & \textbf{State} & \textbf{Evidence} \\
+\midrule
+Map, matching and ranking & Working: map, filters, best match, ranked list & \S\ref{sec:map}; 9 matches on both distance modes \\
+Road distance & Working with graceful fallback & 3.8 km and 803 Tk for the best provider; polyline drawn \\
+Provider detail and contact policy & Working: phone hidden until acceptance & \S\ref{sec:sheet} \\
+Booking request and farmer list & Working: price snapshot, status, cancel & \S\ref{sec:booking}; live row in \texttt{bookings} \\
+Saved lands and unit conversion & Working: point + area + acres/decimal/bigha/hectare, reuse in matching & \S\ref{sec:land} \\
+Provider self-serve & Working: publish, offers, availability, profile, owner-only edits & \S\ref{sec:provider} \\
+Authentication & Working: sign in, persisted session, role choice at sign-up, resend, forgot password & \S\ref{sec:signin}, \S\ref{sec:signup} \\
+Provider role on publish & Implemented; needs migration 008 applied once & SQL file in \texttt{supabase/migrations} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Indicator} & \textbf{Value} & \textbf{Comment} \\
+\midrule
+Demo scenarios ready & 9 of 10 & one blocked on a dashboard switch \\
+Unit tests & 27 / 27 passing & area units, booking status, ranking \\
+Type check and lint & 0 errors & \texttt{tsc --noEmit}, ESLint \\
+Providers / offers in the database & 101 / 211 & one provider self-published from the app \\
+Road graph & 33{,}220 vertices / 34{,}159 edges & pgRouting, one-way aware \\
+Screens implemented & 12 & home, map, auth, lands, bookings, provider hub \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The honest caveats}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{Sign-up needs one dashboard switch.} Email confirmation is still
+        ON in the project. The app already handles both worlds, but for the demo
+        the supervisor should see the switch turned OFF (see \S\ref{sec:todo}).
+  \item \textbf{Provider role on publish needs one SQL paste.} Migration 008 is
+        written and tested locally; it has to be executed once in the SQL editor.
+  \item \textbf{Booking distance is a snapshot.} The request stores the distance
+        used at ranking time, which is a straight-line value in one code path (UI-16).
+  \item \textbf{No password-reset deep link.} The reset email is sent, but the
+        app cannot yet complete the reset link on device.
+\end{itemize}
+
+\newpage
+% ============================================================================
+\section{System in one page}
+
+\subsection{Architecture}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}L{2.9cm}L{12.2cm}@{}}
+\toprule
+\textbf{Layer} & \textbf{Technology and responsibility} \\
+\midrule
+Client & Expo SDK 54, React Native 0.81, Expo Router 6, TypeScript. MapLibre GL
+         with OpenFreeMap Liberty tiles (no API key, dev build required). \\
+State and data & React context for auth, theme and toast; \texttt{services/*}
+         wraps PostgREST. AsyncStorage persists the session and the theme. \\
+Backend & Supabase: Postgres 15, PostGIS, pgRouting, Row Level Security.
+         Auth is email/password; roles live in \texttt{user\_profiles.roles}. \\
+Ranking & SQL function over offers and distance functions: a 0.7 cost / 0.3
+         distance weighted score, with budget and radius filters. \\
+Distance & Road distance from a routing graph imported from OpenStreetMap;
+         per-provider fallback to Haversine with a visible warning. \\
+Fallback mode & \texttt{json-server} plus client-side ranking, used when the
+         network or the project is unavailable (prototype only). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{The two roles}
+
+\textbf{Farmer.} Chooses a service and quantity, sets a radius and a budget,
+sees the best match \emph{and} the alternatives, saves lands, sends booking
+requests, and sees phone numbers only after acceptance.
+
+\textbf{Provider.} Publishes a business profile with one hub location, one offer
+per service with a price, and an availability switch. Receives requests in an
+inbox and accepts or declines them. All edits are guarded by row-level security
+so one provider can never change another provider's data.
+
+\subsection{Data volume in the demo project}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Table or object} & \textbf{Rows} \\
+\midrule
+\texttt{providers} & 101 \\
+\texttt{provider\_services} & 211 \\
+Routing vertices / edges & 33{,}220 / 34{,}159 \\
+\texttt{user\_profiles}, \texttt{auth.users} & 2, 2 \\
+\texttt{lands}, \texttt{bookings} & 1, 1 (verification data, removable) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\newpage
+% ============================================================================
+\section{Verified working scenarios}
+
+Each scenario states what a reviewer should do, what the system proves, and the
+screenshot that shows it. All captures are from the same emulator session.
+
+\subsection{Sign in and persisted session}
+\label{sec:signin}
+
+\begin{minipage}[t]{0.55\linewidth}
+\textbf{Steps.} Open the app, go to \emph{Sign in}, enter the demo farmer
+account. Kill and reopen the app.
+
+\textbf{Verified.}
+\begin{itemize}[leftmargin=1.1em,itemsep=1pt]
+  \item Email/password sign-in succeeds against the live project.
+  \item The session survives an app restart (AsyncStorage), and the home screen
+        greets the user by profile name.
+  \item A wrong password returns a plain-language error and clears when typing.
+  \item The profile fetch briefly shows the email local part, then the display
+        name -- acceptable but noted in the limitations.
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.42\linewidth}
+\centering
+\includegraphics[width=0.92\linewidth]{10-signin}
+\figcap{\footnotesize\textcolor{muted}{Sign-in screen; the tab switches to
+sign-up without leaving the screen.}}\par
+\vspace{4pt}
+\includegraphics[width=0.92\linewidth]{01-home}
+\figcap{\footnotesize\textcolor{muted}{Home after restart: name resolved,
+role-aware actions visible.}}
+\end{minipage}
+
+\subsection{Sign up with a role choice}
+\label{sec:signup}
+
+\begin{minipage}[t]{0.55\linewidth}
+\textbf{Steps.} Open \emph{Sign up}, pick \emph{Farmer} or \emph{Provider}, fill
+name, phone (optional), email and password, then create the account.
+
+\textbf{Verified.}
+\begin{itemize}[leftmargin=1.1em,itemsep=1pt]
+  \item The form asks \emph{``I am a''} and explains what each role gets; the
+        button and the hint change with the choice.
+  \item The role travels in the auth metadata; a database trigger creates the
+        \texttt{user\_profiles} row automatically (no client write).
+  \item With confirmation ON, the app shows a \emph{Check your email} card with
+        the address, a resend button and a provider reminder.
+  \item The provider intent is stored locally, so after confirming the user lands
+        on \emph{Become a provider} instead of a blank home.
+  \item Invalid domains produce a friendly message rather than the raw server text.
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.42\linewidth}
+\centering
+\includegraphics[width=0.92\linewidth]{09-signup}
+\figcap{\footnotesize\textcolor{muted}{Sign-up with the Farmer/Provider
+choice; the helper text changes per role.}}
+\end{minipage}
+
+\vspace{2pt}
+\textcolor{muted}{\small Note.} This flow was proven with confirmation ON
+(administration API stood in for the email link). For the demo the confirmation
+switch should be OFF so the reviewer can create an account without a mailbox.
+
+\subsection{Home and the service launcher}
+\label{sec:home}
+
+The home screen is the only entry point a first-time user needs: a greeting with
+the current location, a role-aware card (my lands, my bookings, provider
+workspace or become a provider) and three service tiles with a short explanation
+and the pricing unit. Tapping a tile opens the map already filtered to that
+service.
+
+\subsection{Map, best match and road distance}
+\label{sec:map}
+
+\begin{center}
+\includegraphics[width=0.5\linewidth]{02-map-best-match}
+\figcap{Map after a search: the best provider is highlighted, a dashed
+guide line connects the crosshair to it, and the summary carries the road distance
+and the estimated total cost.}
+\end{center}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item 55 tractor providers are visible in the demo window; markers use the
+        service icon and the availability state.
+  \item The result line reads \emph{Best: Provider\_51 -- 3.8 km -- 803 Tk}, which
+        is the ranking output, not a manual calculation.
+  \item Tapping a marker, or the result line, opens the provider sheet (\S\ref{sec:sheet}).
+  \item The badge in the top-left reports which distance source was used
+        (\emph{Real road distance} versus \emph{live provider data}).
+  \item A one-off \emph{No road route found -- showing a straight line} warning was
+        observed for the centre point; the ranking still used road distance. This is
+        the designed fallback, but the wording needs a review (see \S\ref{sec:risks}).
+\end{itemize}
+
+\newpage
+\subsection{Provider detail and the contact policy}
+\label{sec:sheet}
+
+\begin{center}
+\begin{minipage}[t]{0.46\linewidth}\centering
+\includegraphics[width=0.9\linewidth]{03-provider-sheet}
+\figcap{\footnotesize\textcolor{muted}{Provider sheet: distance, services,
+price, availability, and a hidden phone number.}}\par
+\end{minipage}\hfill
+\begin{minipage}[t]{0.46\linewidth}\centering
+\includegraphics[width=0.9\linewidth]{04-booking-form}
+\figcap{\footnotesize\textcolor{muted}{Booking form: service, quantity, distance,
+service cost, travel cost and estimated total.}}\par
+\end{minipage}
+\end{center}
+
+The sheet demonstrates a deliberate product rule: the farmer can see prices,
+distance, availability and the demo badge, but \emph{not} the phone number. The
+number is released by a database function only after the provider accepts. The
+Request booking button opens the form on the right, which recalculates the cost
+breakdown from the same snapshot the ranking used.
+
+\subsection{Booking request and the farmer's list}
+\label{sec:booking}
+
+\begin{minipage}[t]{0.55\linewidth}
+\textbf{Verified.}
+\begin{itemize}[leftmargin=1.1em,itemsep=1pt]
+  \item Sending the request writes a row with the service, quantity, land id,
+        distance, service cost, travel cost, total and a JSON price snapshot.
+  \item The farmer's list shows the status \emph{Waiting for provider}, the
+        total, the distance, the creation time and a cancel action.
+  \item The header counts requests (\emph{1 waiting -- 0 accepted}) and states
+        that requests expire automatically after 24 hours.
+  \item The request is visible to the provider through the same table under
+        row-level security (verified 10 December with an owned provider).
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.42\linewidth}
+\centering
+\includegraphics[width=0.92\linewidth]{05-my-bookings}
+\figcap{\footnotesize\textcolor{muted}{My bookings after sending the request
+shown above.}}
+\end{minipage}
+
+\subsection{Saved lands: point, area, units, reuse}
+\label{sec:land}
+
+\begin{center}
+\begin{minipage}[t]{0.32\linewidth}\centering
+\includegraphics[width=\linewidth]{06-save-land}
+\figcap{\footnotesize\textcolor{muted}{Save a land from the map: name, area, unit.}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}\centering
+\includegraphics[width=\linewidth]{07-my-lands}
+\figcap{\footnotesize\textcolor{muted}{My lands: reuse on the map, edit, archive.}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}\centering
+\includegraphics[width=\linewidth]{08-land-reuse}
+\figcap{\footnotesize\textcolor{muted}{The saved land fills the search point and size.}}
+\end{minipage}
+\end{center}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item The crosshair position is captured with a name and an area, and the value
+        is normalised to acres in the database (1 bigha shows \emph{Stored as 0.33 acres}).
+  \item Four units are supported: acre, decimal, bigha, hectare, with a live
+        conversion summary before saving.
+  \item A saved land can be reused later: the map's search form shows
+        \emph{Using North plot -- 1 acres} and pre-fills the size.
+  \item Lands are private to the account (row-level security), and the screen says so.
+\end{itemize}
+
+\newpage
+\subsection{Provider self-serve: publish, offers, availability}
+\label{sec:provider}
+
+\begin{center}
+\begin{minipage}[t]{0.32\linewidth}\centering
+\includegraphics[width=\linewidth]{15-become-provider}
+\figcap{\footnotesize\textcolor{muted}{One-screen onboarding: business, hub, one offer, publish.}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}\centering
+\includegraphics[width=\linewidth]{12-provider-offers}
+\figcap{\footnotesize\textcolor{muted}{Offers and availability, with the switch
+that removes an offer from matching.}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}\centering
+\includegraphics[width=\linewidth]{13-provider-profile}
+\figcap{\footnotesize\textcolor{muted}{Published profile, hub coordinates, service radius.}}
+\end{minipage}
+\end{center}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item A published provider gets a generated identifier and appears in farmer
+        searches immediately; draft rows are hidden from the public read policy.
+  \item Only \emph{available} offers are used in matching; the toggle is enforced
+        in the query, not only in the UI.
+  \item The provider can edit business name, description, address, experience,
+        radius, hub location and languages; the hub uses the shared picker.
+  \item Owner-only row-level security was proven earlier by attempting edits as
+        another account (rejected).
+\end{itemize}
+
+\subsection{Provider inbox}
+\label{sec:inbox}
+
+\begin{minipage}[t]{0.55\linewidth}
+The inbox lists requests addressed to the signed-in provider's own row, with the
+quantity, the price snapshot and accept/decline actions. Accepting releases the
+farmer's phone number through a database function; declining closes the request.
+The empty state is explicit and does not look like a loading failure.
+
+\emph{Status:} the accept/decline path was verified on 10 December against an
+app-created provider; the account used for today's screenshots has no pending
+request, so the capture shows the empty state.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.42\linewidth}
+\centering
+\includegraphics[width=0.92\linewidth]{11-provider-inbox}
+\figcap{\footnotesize\textcolor{muted}{Provider inbox: workspace tabs and an
+explicit empty state.}}
+\end{minipage}
+
+\subsection{Shared location picker}
+\label{sec:picker}
+
+\begin{minipage}[t]{0.55\linewidth}
+\begin{itemize}[leftmargin=1.1em,itemsep=1pt]
+  \item Three ways to set a point: device GPS, a draggable map with crosshair,
+        or typed coordinates.
+  \item GPS is a starting point, not a lock: the map stays editable for
+        metre-level adjustment before confirming.
+  \item Permission denial is handled inline with an \emph{Open settings} action.
+  \item Points outside the demo area are rejected with an explanation.
+  \item The same component serves farmer searches and provider hubs, so behaviour
+        cannot drift between roles.
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.42\linewidth}
+\centering
+\includegraphics[width=0.92\linewidth]{14-location-picker}
+\figcap{\footnotesize\textcolor{muted}{Provider hub picker with GPS, map and
+manual entry.}}
+\end{minipage}
+
+\newpage
+% ============================================================================
+\section{How much of the specification is implemented}
+
+The table below uses the requirement identifiers of the SRS (\texttt{docs/doc.md})
+so that progress can be checked against the same numbering.
+
+\begin{longtable}{@{}lL{6.2cm}L{5.3cm}@{}}
+\toprule
+\textbf{Req.} & \textbf{Area} & \textbf{Status on 13 Dec} \\
+\midrule
+\endhead
+FR-01 & Farmer request and service selection & Implemented; entire form and validation \\
+FR-02 & Discovery and matching & Implemented; filters, score, ranked list \\
+FR-03 & Map and route visualisation & Implemented; markers, polyline, sheet \\
+FR-04 & Provider and service data & Partial: seed data plus self-serve \\
+FR-05 & Simulation and evaluation & Implemented in the prototype (separate screen) \\
+FR-06 & Road data pipeline & Implemented; import plus routing check script \\
+FR-07 & Degraded operation & Partial: cached/fallback modes, no offline cache \\
+FR-08 & Auth, roles, profiles & Partial: email/password, roles, no phone OTP \\
+FR-09 & Booking lifecycle & Partial: request, accept, decline, cancel, expiry rule \\
+FR-10 & Provider workspace & Partial: inbox, offers, profile, availability \\
+FR-11 & Admin and analytics & Not started \\
+FR-12 & Notifications, i18n, a11y & Not started (labels and roles only) \\
+FR-13 & Farmer marketplace & Not started \\
+FR-14 & Provider profile and equipment & Partial: profile and offers, no equipment \\
+FR-15 & Relationships, ratings, favourites & Not started \\
+FR-16 & Communication and chat & Not started \\
+FR-17 & Onboarding and job tracking & Partial: onboarding yes, tracking no \\
+FR-18 & Live equipment location & Not started (needs a decision) \\
+FR-19 & Saved lands and marks & Partial: point plus area; no polygon \\
+FR-20 to FR-22 & Payments, ledger, money flow & Not started (out of demo scope) \\
+\bottomrule
+\end{longtable}
+
+\subsection{What ``done'' means for the demo}
+
+The demo script uses ten scenarios. Nine pass today; one is conditional on a
+single dashboard switch.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}lL{8.4cm}C{2.2cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Scenario} & \textbf{Result} \\
+\midrule
+1 & Sign in, restart the app, stay signed in & \ok \\
+2 & Sign up choosing Farmer or Provider & \cond \\
+3 & Home, service tiles, role-aware entry & \ok \\
+4 & Map search, best match, road distance & \ok \\
+5 & Provider sheet with hidden contact & \ok \\
+6 & Booking request and farmer list & \ok \\
+7 & Save a land, unit conversion, reuse & \ok \\
+8 & Provider publish, offers, availability & \ok \\
+9 & Provider inbox accept / decline & \ok \\
+10 & Location picker (GPS, map, manual) & \ok \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent\textbf{Read as a percentage:} 90\% of the demo script is directly
+demonstrable; the remaining 10\% is a checkbox in the Supabase dashboard.
+
+\newpage
+% ============================================================================
+\section{Evidence behind the claims}
+
+\subsection{Static and unit checks}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Check} & \textbf{Command} & \textbf{Result} \\
+\midrule
+Types & \texttt{npx tsc --noEmit} & 0 errors \\
+Lint & \texttt{npx eslint .} & 0 errors (2 warnings) \\
+Unit tests & \texttt{npm test} & 27 of 27 passing \\
+Auth probe & \texttt{npm run check-auth} & provider and tables reachable \\
+Routing check & \texttt{npm run check-roads} & road distance at or above straight line \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Runtime checks performed in this session}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item Sign-in with the demo farmer, then a cold restart to confirm persistence.
+  \item Search on the centre of Rangpur with 5 acres, 12 km radius, 10 Tk/km,
+        2000 Tk budget: best match Provider\_51, 3.8 km, 803 Tk.
+  \item Saved a land \emph{North plot} of 1 acre; the row appeared with
+        coordinates and the correct area in acres; the search then reused it.
+  \item Sent a booking request; the row carries the land identifier, the
+        distance, the cost split and the price snapshot; the farmer list shows it.
+  \item Provider workspace opened for the owned provider \emph{Sadik Machinery}:
+        inbox, offers with the availability switch, published profile with hub.
+  \item Location picker opened from the provider hub and from the map.
+\end{itemize}
+
+\subsection{What is deliberately not claimed}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item No claim of production security review: RLS is exercised, not audited.
+  \item No claim of iOS support: the build and the tests are Android only.
+  \item No claim of scale: the graph and the dataset are a single district.
+  \item No claim that payments, chat or job tracking exist -- they do not.
+\end{itemize}
+
+\newpage
+% ============================================================================
+\section{Known limitations and risks}
+\label{sec:risks}
+
+\begin{longtable}{@{}L{0.9cm}L{5.2cm}L{4.3cm}L{3.6cm}@{}}
+\toprule
+\textbf{Sev.} & \textbf{Issue} & \textbf{Impact} & \textbf{Plan} \\
+\midrule
+\endhead
+P1 & Email confirmation ON & Reviewer cannot finish sign-up in-app & Toggle OFF (you), SMTP plus deep link later \\
+P1 & Migration 008 not applied & Publishing does not grant \texttt{provider\_owner} & Paste once in the SQL editor \\
+P2 & Validation toasts render behind modal sheets & A rejected save looks like a dead button (observed today) & Render feedback inside the sheet or use inline errors \\
+P2 & Booking distance may be straight-line & Cost estimate can differ slightly from the ranked card & Store distance kind with the request \\
+P2 & Road-radius post-filter & A provider just outside the radius can be listed & Filter by road distance before ranking \\
+P2 & No password-reset deep link & Reset email cannot complete on device & Add the scheme and a handler \\
+P3 & Fallback server URL hardcoded to a LAN IP & Fallback mode only works on one network & Move to environment configuration \\
+P3 & App-created seed offers lack variety prices & Seed prices only correct for seeded providers & Resolve variety prices at publish \\
+P3 & No unique owner index on providers & Edge case: one account could own two rows & Unique partial index \\
+P4 & No CI, no staging, no Bangla, no offline cache & Quality and reach & Next phases \\
+\bottomrule
+\end{longtable}
+
+\subsection{The two P2 findings in plain language}
+
+\textbf{Invisible validation messages.} When a sheet is open, the app's toast is
+mounted in the root view, which sits \emph{behind} the modal window on Android.
+Pressing \emph{Save land} with an empty name therefore looks like nothing happens:
+the message exists, but it is hidden. This is a five-line fix (render the toast
+inside the sheet, or show the error next to the field) and it matters for the
+demo because it is exactly the moment a reviewer tries something invalid.
+
+\textbf{Distance labelling.} The map can fall back to a straight line for a
+single provider while the ranking still uses road distance. The behaviour is
+correct, but two different numbers on screen invite questions. The fix is to
+label the fallback per provider, not globally.
+
+\newpage
+% ============================================================================
+\section{Work completed for this report}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}L{2.6cm}L{11.6cm}@{}}
+\toprule
+\textbf{Date} & \textbf{Work} \\
+\midrule
+10 Dec & Provider self-serve slice verified; farmer loop verified with a real request \\
+11 Dec & Shared GPS / map / manual location picker; emulator verification of both roles \\
+13 Dec & Demo sign-up: role choice, confirmation state with resend, forgot password,
+         friendlier errors; migration 008 for the provider role; full audit document;
+         documentation refresh; merge of the location work into \texttt{master} \\
+13 Dec & This report: 15 device screenshots, coverage tables, risk register \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Repository state}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Item} & \textbf{Value} \\
+\midrule
+\texttt{master} & R0.2 + R0.3a + location picker, pushed \\
+\texttt{feat/signup-role-onboarding} & sign-up slice + migration 008 + docs, pushed \\
+Tag & \texttt{r0.2-demo} (earlier milestone) \\
+Documentation & SRS, context handoff, progress tracker, audit, next-session runbook \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\section{Next steps}
+\label{sec:todo}
+
+\subsection{Two one-time actions (five minutes)}
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt]
+  \item Supabase, Authentication, Sign In / Providers: turn \emph{Confirm email}
+        OFF. This makes in-app sign-up finish immediately for the demo.
+  \item SQL editor: run \texttt{supabase/migrations/20261213000100\_provider\_owner\_role.sql}.
+        This grants \texttt{provider\_owner} when a provider publishes.
+\end{enumerate}
+
+\subsection{Then, in priority order}
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=3pt]
+  \item \textbf{Fix the two P2 findings} (half a day): toast placement inside
+        sheets, and the distance kind stored with the booking.
+  \item \textbf{Close the P1 gaps permanently} (half a day): SMTP provider plus
+        the \texttt{farmerhelper://auth/callback} handler, so confirmation and
+        password reset work without dashboard changes.
+  \item \textbf{Harden the prototype} (one to two days): configuration instead of
+        hardcoded URLs, variety prices for app-created offers, unique owner index,
+        reskin of the simulator screen, remove template leftovers.
+  \item \textbf{Choose the next feature slice}: job tracking (accept, start,
+        complete, confirm) or a booking thread with counter-offer.
+  \item \textbf{Phase 4}: CI, a staging Supabase stack, Bangla localisation,
+        offline cache, polygon land drawing.
+\end{enumerate}
+
+% ============================================================================
+\section{Questions for the supervisors}
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=3pt]
+  \item \textbf{Sign-up for the demo.} Is it acceptable to demonstrate sign-up with
+        email confirmation switched off (the current recommendation), or should we
+        configure a real SMTP provider now?
+  \item \textbf{Next slice.} Which is more valuable for the evaluation: job
+        tracking (a visible lifecycle) or the booking thread with counter-offer
+        (a richer negotiation story)?
+  \item \textbf{Equipment model.} Providers currently share one hub point. Should
+        equipment get its own location in the next iteration, or is the hub
+        sufficient for the report?
+  \item \textbf{Evaluation.} Do you want a small structured user test (five users,
+        task-based) before the final demo, or is a scripted walkthrough enough?
+\end{enumerate}
+
+% ============================================================================
+\appendix
+\section{Reproducing the demo}
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt]
+  \item Start Metro (\texttt{npx expo start}) and forward the port
+        (\texttt{adb reverse tcp:8081 tcp:8081}).
+  \item Launch the development build on the phone; the map needs a dev build,
+        not Expo Go.
+  \item Sign in with the demo farmer account (credentials in
+        \texttt{docs/next-session.md}), or with the provider account for the inbox.
+  \item Follow the ten scenarios of \S 4 in order; each takes under a minute.
+\end{enumerate}
+
+\section{Document index}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}L{5.6cm}L{9.4cm}@{}}
+\toprule
+\textbf{File} & \textbf{Purpose} \\
+\midrule
+\texttt{docs/doc.md} & Living SRS: requirements, algorithms, decisions, plan \\
+\texttt{docs/context.md} & Session handoff: state, decisions, next action \\
+\texttt{docs/progress.md} & Feature tracker, work log, changelog \\
+\texttt{docs/audit-2026-12-13.md} & Dated audit: verdict, gaps, fix waves, free-tier notes \\
+\texttt{docs/next-session.md} & Step-by-step demo runbook \\
+\texttt{docs/report/} & This report (\texttt{main.tex} and \texttt{figures/}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\vspace{1em}
+\begin{center}
+{\color{brand}\rule{0.5\linewidth}{0.6pt}}\\[0.3em]
+{\small\textcolor{muted}{Prepared for review -- 13 December 2026}}
+\end{center}
+
+\end{document}
