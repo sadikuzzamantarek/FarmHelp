@@ -28,8 +28,8 @@
 | Backend | Supabase: Postgres + PostGIS + pgRouting |
 | Local backend (proposed) | Supabase CLI stack in Docker: Postgres/PostGIS/pgRouting + PostgREST + Studio |
 | Fallback backend | `json-server` serving `db.geo.json` + client-side Haversine ranking |
-| Current stage | **R0.2 + R0.3a verified; location picker verified; sign-up UX with Farmer/Provider choice implemented and verified (13 Dec).** Remaining for sign-up: disable email confirmation in the dashboard (demo) or add SMTP + deep link; apply migration 008 for provider roles. |
-| Git branch (last checked) | `feat/signup-role-onboarding`; `master` = R0.2 + R0.3a + location picker |
+| Current stage | **R0.2 + R0.3a verified; location picker verified; Phase 0 closed (13 Dec): sign-up completes without email confirmation, publishing grants the provider role, sheet errors are inline, bookings record their distance source.** |
+| Git branch (last checked) | `feat/signup-role-onboarding` (Phase 0, unpushed tip `d56bf02`); `master` = R0.2 + R0.3a + location picker |
 | Last context update | 2026-12-13 |
 
 ---
@@ -42,13 +42,13 @@
 |---|---|
 | Date | 2026-12-13 |
 | Branch | `feat/signup-role-onboarding` (off `master`, which now includes the location picker) |
-| Current focus | Demo-ready sign-up: Farmer/Provider choice, confirmation state + resend, forgot password, friendly errors, provider role persistence |
-| Code changes this session | `app/auth.tsx` (role chips, “Check your email” card, resend, forgot password, clear-on-type errors), `services/auth.ts` (signup role metadata, signup intent in AsyncStorage, resend/reset, richer error mapping), `contexts/auth.tsx` (role passthrough), migration 008 (provider owner role trigger + backfill), `docs/audit-2026-12-13.md` |
-| Verification | `tsc` clean; ESLint clean; 27/27 tests. **Emulator:** provider sign-up → “Check your email” (intent note) → resend button → after confirmation, sign-in routed **straight to `/provider/become`**. Supabase created the `user_profiles` row via the sign-up trigger. Existing roles backfilled to `['farmer','provider_owner']`. Test account deleted afterwards. |
-| Known blocker | Email confirmation is still **ON**; the dashboard toggle is the remaining demo step. Migration 008 must be applied in the SQL editor for automatic role grants on publish. |
-| Pushed | `master` → `428ea6e` (location picker merge) and `feat/signup-role-onboarding` → `5f4f903` (sign-up + migration 008 + docs), pushed 2026-12-13 |
-| Next recommended action | Toggle confirmation off (or configure SMTP + `farmerhelper://auth/callback`), apply migration 008, then merge/tag this branch and start R0.3b (job tracking or booking thread). |
-| Report for supervisors | `docs/report/` (Overleaf-ready `main.tex` + 15 emulator screenshots + README). Re-verified the farmer loop while capturing evidence; found one new P2 issue: validation toasts render behind modal sheets, so a rejected `Save land` looks like a dead button. |
+| Current focus | Phase 0 closed: demo sign-up, provider role on publish, visible sheet errors, persisted booking distance kind |
+| Code changes this session | Sign-up slice (`app/auth.tsx`, `services/auth.ts`, `contexts/auth.tsx`), migration 008 (provider owner role trigger), `components/inline-notice.tsx` + `utils/sheetFeedback.ts` wired into `components/land-form-modal.tsx` and `components/booking-form-modal.tsx`, `distanceLabel()`/`normalizeDistanceKind()` in `utils/bookingStatus.ts`, `distance_kind` through `services/bookings.ts` and `features/map/map-screen.tsx`, `app/bookings.tsx`, migration 009, two new test files, audit doc |
+| Verification | `tsc` clean; ESLint 0 errors; **36/36 tests**. **Emulator:** sign-up finishes with no email card and lands on `/provider/become`; publishing “Phase Zero Machinery” auto-granted `['farmer','provider_owner']` with no client write; empty-name “Save land” shows a red in-sheet banner that clears on typing; a request sent through the authenticated role stores `distance_kind = 'road'` and renders “3.9 km by road” after a cold restart. Regression pass: map/search, provider sheet with hidden phone, lands, offers, location picker, provider inbox. Test rows and users deleted afterwards. |
+| Known blocker | None for the demo. Residual: no password-reset deep link (P2), road-radius post-filter (G-05). |
+| Pushed | `master` → `428ea6e`; `feat/signup-role-onboarding` → `f6d54a5` (auth), `8e2eecf` (report), `605c6ce` (Phase 0 UI/distance), `d56bf02` (insert grant) |
+| Next recommended action | Merge `feat/signup-role-onboarding` into `master` and tag; then R0.3b: job tracking (migration 010) or a booking thread with counter-offer. |
+| Report for supervisors | `docs/report/` (Overleaf-ready `main.tex` + 15 emulator screenshots + README). Updated after Phase 0: both P1 rows and the two P2 rows removed, figure 05 replaced with the “by road” capture. |
 
 ### Next session scope (locked 2026-12-08)
 
@@ -99,8 +99,11 @@ Key design decisions locked: single hub on `providers` (reuse `lat/lng`),
 - [ ] Re-run `npm run check-roads` against the live project to record the one-way + road ≥ straight-line assertions.
 - [x] Persist the theme choice on native (AsyncStorage).
 - [x] Sign-up UX for both roles: Farmer/Provider choice, confirmation state + resend, forgot password, friendly errors (verified 2026-12-13)
-- [ ] Disable email confirmation in the Supabase dashboard for the demo (or configure SMTP + deep link)
-- [ ] Apply migration 008 so publishing grants `provider_owner` automatically
+- [x] Disable email confirmation in the Supabase dashboard for the demo (done 2026-12-13; `mailer_autoconfirm: true` verified)
+- [x] Apply migration 008 so publishing grants `provider_owner` automatically (verified: new account published and gained `['farmer','provider_owner']`)
+- [x] Sheet errors visible inside the sheet (`components/inline-notice.tsx`, `utils/sheetFeedback.ts`)
+- [x] Persist `bookings.distance_kind` + show “by road” on the farmer card (migration 009)
+- [x] Fix the follow-on grant: migration 006 granted INSERT on a column list, so `distance_kind` needed its own `grant insert (...)` (commit `d56bf02`)
 - [ ] Optional follow-ups: remember the last location (AsyncStorage), reverse geocode the address, draggable pin instead of the crosshair
 - [x] Apply migration 007 to the live DB and run the provider publish/offers/availability flow on the emulator
 - [x] Farmer-side check: the new provider’s sheet shows description, address, experience and “Unverified (demo)”; a booking request was created with the provider UUID and then deleted (test row)
@@ -751,6 +754,8 @@ Add new decisions here (and to `doc.md` §12 if requirements change).
 | 2026-12-13 | Sign-up asks Farmer vs Provider; providers resume into onboarding after confirmation | One tap saved, and the intent survives the email-confirmation gap via AsyncStorage | Let users decide later from Home |
 | 2026-12-13 | `provider_owner` is granted by a DB trigger, not the client | Roles are deliberately not client-writable; the trigger runs as definer on provider insert | Client role update / admin script |
 | 2026-12-13 | For the demo, keep email confirmation OFF (dashboard) instead of building SMTP now | Zero cost, unblocks sign-up today; the deep-link + SMTP path is documented for production | Build the full email flow first |
+| 2026-12-13 | Input errors render in an in-sheet `InlineNotice`, not the global toast | Android modal windows sit above the root view, so the app-wide toast is invisible exactly when a sheet rejects input; fighting z-order is not worth it | Re-implement toasts as in-sheet portals |
+| 2026-12-13 | `bookings.distance_kind` is a real column (`road`/`haversine`, nullable) | The cost is only honest if the card can say which distance produced it; nullable keeps pre-migration rows readable, and `normalizeDistanceKind()` absorbs the `json-server` fallback | Keep it only inside `price_snapshot` |
 
 ### Open decisions (see `doc.md` §12 for full list)
 
@@ -788,6 +793,7 @@ Add new decisions here (and to `doc.md` §12 if requirements change).
 | 2026-12-13 | 1.4 | Demo-ready sign-up: Farmer/Provider role choice, “Check your email” state + resend, forgot-password trigger, signup intent across confirmation, friendlier auth errors; migration 008 (provider owner role trigger + backfill). Verified on the emulator (sign-up → confirm → sign-in lands on provider onboarding; profile row auto-created); roles backfilled; audit doc added | AI for Sadik |
 | 2026-12-13 | 1.5 | Work committed in three chunks (auth code, migration 008, docs) and pushed: `master` at `428ea6e`, `feat/signup-role-onboarding` at `5f4f903`. Confirmation toggle + SQL-editor migration 008 remain manual dashboard steps | AI for Sadik |
 | 2026-12-13 | 1.6 | Wrote the supervisor report in `docs/report/` (pdfLaTeX, 15 emulator screenshots): working scenarios, FR coverage, evidence, risk register, next steps. Re-verified the farmer loop while capturing: sign-in, land save + reuse, booking request, provider workspace, picker. New finding: toast feedback is hidden behind open modal sheets (P2) | AI for Sadik |
+| 2026-12-13 | 1.7 | Phase 0 closed and verified on the emulator. (a) Confirmation OFF confirmed (`mailer_autoconfirm: true`): a brand-new account signed up, published a provider and gained `['farmer','provider_owner']` from migration 008 with no client write. (b) Sheet feedback moved inside the sheet: `components/inline-notice.tsx` + `utils/sheetFeedback.ts`, wired into the land and booking forms, clears on typing; empty-name save now shows a red banner. (c) Migration 009 adds `bookings.distance_kind` (`road`/`haversine`) and the farmer card renders “by road”; `normalizeDistanceKind()` keeps `json-server` out of the constraint. (d) Caught a trap: migration 006 granted INSERT on an explicit column list, so the new column returned `42501 permission denied`, which the sheet misreported as “session expired” — added `grant insert (distance_kind)` in `d56bf02` and split the message mapping. 36/36 tests, `tsc` clean, ESLint 0 errors. Report risk table and figure 05 updated | AI for Sadik, device check by Sadik |
 
 ---
 

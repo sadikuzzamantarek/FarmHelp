@@ -131,7 +131,8 @@ Statuses expire after 24 hours (shown as `Expired` without a database job).
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `Cannot reach …` in check-auth | stale/deleted project URL | create a new project, update `.env` |
-| Sign-up succeeds but returns no session | email confirmation is ON | disable it in the demo project |
+| Sign-up succeeds but returns no session | email confirmation is ON (it is OFF in the demo project since 13 Dec) | disable it in the demo project |
+| Sheet action does nothing, no message | pre-13 Dec build: toast renders behind modal sheets | rebuild; errors now render inside the sheet |
 | `Profile row not found` warning | migration 004 not applied, or account created before it | apply 004, run `create-demo-accounts` |
 | Land save fails with check constraint | crosshair outside Bangladesh bounds | move inside the demo area |
 | `This request is no longer open` | someone already responded or it expired | refresh My bookings |

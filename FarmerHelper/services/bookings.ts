@@ -1,5 +1,5 @@
 import { getSupabase } from "./supabase";
-import type { BookingStatus } from "../utils/bookingStatus";
+import { normalizeDistanceKind, type BookingStatus } from "../utils/bookingStatus";
 
 /**
  * Booking requests (FR-09 demo slice: Requested -> Accepted | Declined | Cancelled).
@@ -116,7 +116,7 @@ export async function createBooking({
       quantity,
       land_id: landId ?? null,
       distance_km: distanceKm ?? null,
-      distance_kind: distanceKind ?? null,
+      distance_kind: normalizeDistanceKind(distanceKind),
       service_cost_tk: serviceCostTk ?? null,
       travel_cost_tk: travelCostTk ?? null,
       total_cost_tk: totalCostTk ?? null,

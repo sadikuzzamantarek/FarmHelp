@@ -86,6 +86,18 @@ export function distanceLabel(
   return kind === "road" ? `${value} by road` : value;
 }
 
+/**
+ * The database stores two distance sources; the client can also report
+ * `json-server` for the offline fallback. Normalise before writing so the
+ * check constraint stays strict and the meaning stays honest.
+ */
+export function normalizeDistanceKind(
+  kind?: string | null,
+): "road" | "haversine" | null {
+  if (!kind) return null;
+  return kind === "road" ? "road" : "haversine";
+}
+
 export function statusTone(status: BookingStatus): StatusTone {
   switch (status) {
     case "Accepted":

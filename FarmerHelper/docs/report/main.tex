@@ -99,9 +99,9 @@ using real road distance\par}
 The farmer and provider core works end-to-end against the live database:
 a farmer picks a service, gets a ranked best match with road distance and a
 price estimate, saves a land, sends a booking request and the request appears
-in the provider's inbox. The last lesson set (demo sign-up, provider role
-persistence, audit and documentation) is implemented; one dashboard switch
-and one SQL migration remain user-side.
+in the provider's inbox. Sign-up now completes in-app without an email step,
+publishing a provider grants the provider role automatically, and the request
+records which distance source produced its price.
 \vspace{0.6em}
 \end{minipage}}
 \end{minipage}
@@ -149,7 +149,7 @@ Booking request and farmer list & Working: price snapshot, status, cancel & \S\r
 Saved lands and unit conversion & Working: point + area + acres/decimal/bigha/hectare, reuse in matching & \S\ref{sec:land} \\
 Provider self-serve & Working: publish, offers, availability, profile, owner-only edits & \S\ref{sec:provider} \\
 Authentication & Working: sign in, persisted session, role choice at sign-up, resend, forgot password & \S\ref{sec:signin}, \S\ref{sec:signup} \\
-Provider role on publish & Implemented; needs migration 008 applied once & SQL file in \texttt{supabase/migrations} \\
+Provider role on publish & Working: publishing grants \texttt{provider\_owner} & verified with a brand-new account \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -161,8 +161,8 @@ Provider role on publish & Implemented; needs migration 008 applied once & SQL f
 \toprule
 \textbf{Indicator} & \textbf{Value} & \textbf{Comment} \\
 \midrule
-Demo scenarios ready & 9 of 10 & one blocked on a dashboard switch \\
-Unit tests & 27 / 27 passing & area units, booking status, ranking \\
+Demo scenarios ready & 10 of 10 & all pass on the emulator \\
+Unit tests & 36 / 36 passing & area units, booking status, distance kind, ranking \\
 Type check and lint & 0 errors & \texttt{tsc --noEmit}, ESLint \\
 Providers / offers in the database & 101 / 211 & one provider self-published from the app \\
 Road graph & 33{,}220 vertices / 34{,}159 edges & pgRouting, one-way aware \\
@@ -174,13 +174,14 @@ Screens implemented & 12 & home, map, auth, lands, bookings, provider hub \\
 \subsection{The honest caveats}
 
 \begin{itemize}[leftmargin=1.4em,itemsep=2pt]
-  \item \textbf{Sign-up needs one dashboard switch.} Email confirmation is still
-        ON in the project. The app already handles both worlds, but for the demo
-        the supervisor should see the switch turned OFF (see \S\ref{sec:todo}).
-  \item \textbf{Provider role on publish needs one SQL paste.} Migration 008 is
-        written and tested locally; it has to be executed once in the SQL editor.
-  \item \textbf{Booking distance is a snapshot.} The request stores the distance
-        used at ranking time, which is a straight-line value in one code path (UI-16).
+  \item \textbf{Sign-up is unblocked.} Email confirmation is OFF in the demo
+        project, so a new account gets a session immediately; the ``check your
+        email'' path remains in the code for the day SMTP is configured.
+  \item \textbf{Provider roles are automatic.} Publishing a provider grants
+        \texttt{provider\_owner} through a database trigger, verified by
+        publishing as a brand-new account.
+  \item \textbf{Distance source is recorded.} The request stores whether the
+        rank used road distance or a straight line, and the card says so.
   \item \textbf{No password-reset deep link.} The reset email is sent, but the
         app cannot yet complete the reset link on device.
 \end{itemize}
@@ -372,9 +373,11 @@ breakdown from the same snapshot the ranking used.
 \textbf{Verified.}
 \begin{itemize}[leftmargin=1.1em,itemsep=1pt]
   \item Sending the request writes a row with the service, quantity, land id,
-        distance, service cost, travel cost, total and a JSON price snapshot.
+        distance and its source (\texttt{road} or straight line), service cost,
+        travel cost, total and a JSON price snapshot.
   \item The farmer's list shows the status \emph{Waiting for provider}, the
-        total, the distance, the creation time and a cancel action.
+        total, the distance with its source (``by road'' when applicable), the
+        creation time and a cancel action.
   \item The header counts requests (\emph{1 waiting -- 0 accepted}) and states
         that requests expire automatically after 24 hours.
   \item The request is visible to the provider through the same table under
@@ -384,8 +387,8 @@ breakdown from the same snapshot the ranking used.
 \begin{minipage}[t]{0.42\linewidth}
 \centering
 \includegraphics[width=0.92\linewidth]{05-my-bookings}
-\figcap{\footnotesize\textcolor{muted}{My bookings after sending the request
-shown above.}}
+\figcap{\footnotesize\textcolor{muted}{My bookings for the demo farmer. The card
+repeats the distance \emph{and its source}.}}
 \end{minipage}
 
 \subsection{Saved lands: point, area, units, reuse}
@@ -526,8 +529,7 @@ FR-20 to FR-22 & Payments, ledger, money flow & Not started (out of demo scope) 
 
 \subsection{What ``done'' means for the demo}
 
-The demo script uses ten scenarios. Nine pass today; one is conditional on a
-single dashboard switch.
+The demo script uses ten scenarios; all ten pass on the emulator.
 
 \begin{table}[h]
 \centering
@@ -537,7 +539,7 @@ single dashboard switch.
 \textbf{\#} & \textbf{Scenario} & \textbf{Result} \\
 \midrule
 1 & Sign in, restart the app, stay signed in & \ok \\
-2 & Sign up choosing Farmer or Provider & \cond \\
+2 & Sign up choosing Farmer or Provider & \ok \\
 3 & Home, service tiles, role-aware entry & \ok \\
 4 & Map search, best match, road distance & \ok \\
 5 & Provider sheet with hidden contact & \ok \\
@@ -550,8 +552,8 @@ single dashboard switch.
 \end{tabularx}
 \end{table}
 
-\noindent\textbf{Read as a percentage:} 90\% of the demo script is directly
-demonstrable; the remaining 10\% is a checkbox in the Supabase dashboard.
+\noindent\textbf{Read as a percentage:} 100\% of the demo script is directly
+demonstrable; no dashboard step stands between the reviewer and the app.
 
 \newpage
 % ============================================================================
@@ -609,10 +611,6 @@ Routing check & \texttt{npm run check-roads} & road distance at or above straigh
 \textbf{Sev.} & \textbf{Issue} & \textbf{Impact} & \textbf{Plan} \\
 \midrule
 \endhead
-P1 & Email confirmation ON & Reviewer cannot finish sign-up in-app & Toggle OFF (you), SMTP plus deep link later \\
-P1 & Migration 008 not applied & Publishing does not grant \texttt{provider\_owner} & Paste once in the SQL editor \\
-P2 & Validation toasts render behind modal sheets & A rejected save looks like a dead button (observed today) & Render feedback inside the sheet or use inline errors \\
-P2 & Booking distance may be straight-line & Cost estimate can differ slightly from the ranked card & Store distance kind with the request \\
 P2 & Road-radius post-filter & A provider just outside the radius can be listed & Filter by road distance before ranking \\
 P2 & No password-reset deep link & Reset email cannot complete on device & Add the scheme and a handler \\
 P3 & Fallback server URL hardcoded to a LAN IP & Fallback mode only works on one network & Move to environment configuration \\
@@ -622,19 +620,22 @@ P4 & No CI, no staging, no Bangla, no offline cache & Quality and reach & Next p
 \bottomrule
 \end{longtable}
 
-\subsection{The two P2 findings in plain language}
+\subsection{Two fixes worth calling out}
 
-\textbf{Invisible validation messages.} When a sheet is open, the app's toast is
-mounted in the root view, which sits \emph{behind} the modal window on Android.
-Pressing \emph{Save land} with an empty name therefore looks like nothing happens:
-the message exists, but it is hidden. This is a five-line fix (render the toast
-inside the sheet, or show the error next to the field) and it matters for the
-demo because it is exactly the moment a reviewer tries something invalid.
+\textbf{Validation messages now live inside the sheet.} Android mounts a modal
+sheet in its own window above the root view, so the app-wide toast was invisible
+while a sheet was open: pressing \emph{Save land} with an empty name looked like
+a dead button. Feedback now renders as a banner inside the sheet, turns red on
+failure, clears as soon as the farmer types, and maps raw Postgres errors to
+plain sentences. Verified on the emulator with an empty name and with a valid
+save.
 
-\textbf{Distance labelling.} The map can fall back to a straight line for a
-single provider while the ranking still uses road distance. The behaviour is
-correct, but two different numbers on screen invite questions. The fix is to
-label the fallback per provider, not globally.
+\textbf{Requests record their distance source.} A road distance and a
+straight-line distance look identical on a card but mean different things. The
+booking now stores \texttt{distance\_kind} (\texttt{road} or \texttt{haversine})
+next to \texttt{distance\_km}, and the farmer's card reads ``3.9 km by road''
+when that is what produced the price. Rows created before the column simply
+render without the suffix.
 
 \newpage
 % ============================================================================
@@ -653,6 +654,9 @@ label the fallback per provider, not globally.
          friendlier errors; migration 008 for the provider role; full audit document;
          documentation refresh; merge of the location work into \texttt{master} \\
 13 Dec & This report: 15 device screenshots, coverage tables, risk register \\
+13 Dec & Phase 0 closed: inline sheet feedback, \texttt{distance\_kind} persisted
+         (migration 009), permission-grant fix; 36 tests; both fixes verified on the
+         emulator; report and docs updated \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -667,7 +671,7 @@ label the fallback per provider, not globally.
 \textbf{Item} & \textbf{Value} \\
 \midrule
 \texttt{master} & R0.2 + R0.3a + location picker, pushed \\
-\texttt{feat/signup-role-onboarding} & sign-up slice + migration 008 + docs, pushed \\
+\texttt{feat/signup-role-onboarding} & sign-up slice, migrations 008--009, Phase 0 fixes, docs, pushed \\
 Tag & \texttt{r0.2-demo} (earlier milestone) \\
 Documentation & SRS, context handoff, progress tracker, audit, next-session runbook \\
 \bottomrule
@@ -678,22 +682,18 @@ Documentation & SRS, context handoff, progress tracker, audit, next-session runb
 \section{Next steps}
 \label{sec:todo}
 
-\subsection{Two one-time actions (five minutes)}
+\subsection{Phase 0 is closed}
 
-\begin{enumerate}[leftmargin=1.4em,itemsep=2pt]
-  \item Supabase, Authentication, Sign In / Providers: turn \emph{Confirm email}
-        OFF. This makes in-app sign-up finish immediately for the demo.
-  \item SQL editor: run \texttt{supabase/migrations/20261213000100\_provider\_owner\_role.sql}.
-        This grants \texttt{provider\_owner} when a provider publishes.
-\end{enumerate}
+Sign-up completes without an email step, publishing grants the provider role,
+sheet errors are visible inside the sheet, and a request records whether its
+price came from road distance or a straight line. The database holds nine
+migrations, all applied.
 
 \subsection{Then, in priority order}
 
 \begin{enumerate}[leftmargin=1.4em,itemsep=3pt]
-  \item \textbf{Fix the two P2 findings} (half a day): toast placement inside
-        sheets, and the distance kind stored with the booking.
-  \item \textbf{Close the P1 gaps permanently} (half a day): SMTP provider plus
-        the \texttt{farmerhelper://auth/callback} handler, so confirmation and
+  \item \textbf{Production auth} (half a day): SMTP provider plus the
+        \texttt{farmerhelper://auth/callback} handler, so confirmation and
         password reset work without dashboard changes.
   \item \textbf{Harden the prototype} (one to two days): configuration instead of
         hardcoded URLs, variety prices for app-created offers, unique owner index,

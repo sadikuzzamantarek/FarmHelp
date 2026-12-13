@@ -1325,7 +1325,11 @@ export default function MapScreen() {
         seedLabel={isSeed ? activeSeed.label : null}
         distanceKm={bookingDistanceKm}
         travelCostPerKm={Number(travelCostPerKm) || 0}
-        distanceKind={bookingDistanceKm != null ? "straight-line estimate" : null}
+        distanceKind={
+          bookingDistanceKm != null
+            ? ((result as any)?.distance_kind ?? null)
+            : null
+        }
         landId={activeLand?.id ?? null}
         landName={activeLand?.name ?? null}
         farmerName={displayName}

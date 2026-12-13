@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { distanceLabel } from "../utils/bookingStatus.ts";
+import { distanceLabel, normalizeDistanceKind } from "../utils/bookingStatus.ts";
 
 test("distance labels say when the value came from the road network", () => {
   assert.equal(distanceLabel(3.84, "road"), "3.8 km by road");
@@ -18,4 +18,12 @@ test("distance labels fall back to a dash when there is no distance", () => {
   assert.equal(distanceLabel(null, "road"), "—");
   assert.equal(distanceLabel(undefined, null), "—");
   assert.equal(distanceLabel(Number.NaN, "road"), "—");
+});
+
+test("distance kinds are normalised before they reach the database", () => {
+  assert.equal(normalizeDistanceKind("road"), "road");
+  assert.equal(normalizeDistanceKind("haversine"), "haversine");
+  assert.equal(normalizeDistanceKind("json-server"), "haversine");
+  assert.equal(normalizeDistanceKind(null), null);
+  assert.equal(normalizeDistanceKind(undefined), null);
 });

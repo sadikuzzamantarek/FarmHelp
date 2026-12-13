@@ -115,8 +115,20 @@
 | 2026-12-11 | Added the shared location picker: `expo-location` (foreground only) + config plugin, permission/timeout/last-known wrapper, GPS/Map/Manual sheet, lazy picker map, provider hub card, map GPS button + coordinate pill, shared geo bounds | `package.json`, `app.json`, `services/location.ts`, `components/location-{picker,map,card}.tsx`, `utils/geoBounds.ts`, `constants/map-styles.ts`, `app/provider/{become,profile}.tsx`, `features/map/map-screen.tsx`, `tsconfig.json` | `expo prebuild` + `gradlew installDebug`; emulator: GPS → 25.7559/89.2461, manual → 25.7000/89.2752, out-of-area blocked, provider hub pan+confirm persisted to Supabase, denial shows inline error + Open settings; tsc/ESLint clean, 27/27 tests |
 | 2026-12-13 | Merged `feat/location-picker` into `master` and opened `feat/signup-role-onboarding`. Added the demo-ready sign-up flow: Farmer/Provider chips, “Check your email” card with resend, forgot-password trigger, signup intent across the confirmation gap, friendlier auth errors, errors clear on typing. Added migration 008 (trigger grants `provider_owner` + backfill) | `app/auth.tsx`, `services/auth.ts`, `contexts/auth.tsx`, `supabase/migrations/20261213000100_provider_owner_role.sql`, `supabase/setup-demo.sql` (8 migrations), `docs/audit-2026-12-13.md`, docs | Emulator: provider sign-up → confirmation card → (admin-confirmed) sign-in routed straight to `/provider/become`; `user_profiles` row created by the sign-up trigger; `.test`-domain error friendly; test user deleted. Roles backfilled to `['farmer','provider_owner']`; tsc clean, ESLint clean, 27/27 tests |
 | 2026-12-13 | Wrote the supervisor report (LaTeX, Overleaf-ready) in `docs/report/`: 15 emulator screenshots, ten verified scenarios, FR coverage table, evidence, risk register (P1-P4), next steps and questions | `docs/report/main.tex`, `docs/report/figures/*.png`, `docs/report/README.md`, `docs/report/check_tex.py` | Screenshots captured live: sign-in, home, map + best match, provider sheet, booking form, my bookings, land form, my lands, land reuse, provider offers/profile/inbox, hub picker, become-a-provider, sign-up. Structure check passes (environments/braces balanced, all 15 figures present). Re-verified sign-in, land save + reuse and a booking request; found a P2 issue: validation toasts are hidden behind modal sheets |
+| 2026-12-13 | Closed Phase 0. Sheet errors now render inside the sheet (`InlineNotice` + friendly mapping) in the land and booking forms and clear on typing; `distance_kind` is persisted (migration 009) and shown as “by road”; `normalizeDistanceKind()` keeps legacy/`json-server` values out of the check constraint; report and docs refreshed | `components/inline-notice.tsx`, `utils/sheetFeedback.ts`, `components/land-form-modal.tsx`, `components/booking-form-modal.tsx`, `utils/bookingStatus.ts`, `services/bookings.ts`, `features/map/map-screen.tsx`, `app/bookings.tsx`, `supabase/migrations/20261213000200_booking_distance_kind.sql`, `tests/booking-distance.test.mjs`, `tests/sheet-feedback.test.mjs`, `docs/report/*` | Emulator: empty-name save → red in-sheet banner, clears on typing, valid save works; request sent through the authenticated role stored `distance_kind='road'` and the card survived a cold restart as “3.9 km by road”. Found that migration 006's column-list `grant insert` made the new column unwritable (42501) and the sheet blamed the session — fixed with `grant insert (distance_kind)` (commit `d56bf02`). `tsc` clean, ESLint 0 errors, `npm test` 36/36 |
 
-**Verification commands used this session**
+**Verification commands used 2026-12-13 (Phase 0, live project + emulator)**
+
+```bash
+npx tsc --noEmit                          # passed
+npx eslint <changed files>                # 0 errors (1 pre-existing warning)
+npm test                                  # 36/36 passed
+npm run db:bundle                         # 9 migrations bundled into setup-demo.sql
+python docs/report/check_tex.py           # envs and braces balanced, 15/15 figures
+# emulator (Pixel 6a, emulator-5554): sign-up → publish → role grant → land error → booking row
+```
+
+**Verification commands used 2026-12-07 (project host did not resolve yet)**
 
 ```bash
 npx tsc --noEmit                          # passed
@@ -204,7 +216,8 @@ in-app sign-up returns no session until it is disabled.
 | UI-13 | Booking is a demo slice (no counter-offer, expiry job, chat, job tracking, ratings) | Not the full FR-09 lifecycle | Extend after Monday verification |
 | UI-14 | Saved lands have no polygon, marks, photos or crop history | FR-19 is only partly met | Add after the booking demo is stable |
 | UI-15 | Road data is absent locally (git-ignored) | Road mode falls back to Haversine until rebuilt | `npm run build-roads` → `upload-roads` |
-| UI-16 | Booking distance is a straight-line estimate, even when the match used road distance | The booking snapshot may differ slightly from the ranked card | Store the match's distance/kind when creating the request (next iteration) |
+| UI-16 | ✅ Fixed 2026-12-13 — a request stores `distance_kind` (`road`/`haversine`) in migration 009 and the farmer card reads “3.9 km by road”; pre-migration rows stay readable without the suffix | — | — |
+| UI-17 | Password-reset email is sent but the app cannot complete the reset deep link on device | A forgotten password cannot be recovered in-app | Add `farmerhelper://auth/callback` + SMTP (production auth) |
 
 ---
 
@@ -253,3 +266,4 @@ in-app sign-up returns no session until it is disabled.
 | 2026-12-11 | Location picker (GPS / map / manual) for the map search point and the provider hub, verified on the emulator incl. the permission-denied path |
 | 2026-12-13 | Merged the location picker to `master`; demo-ready sign-up (Farmer/Provider choice, confirmation state + resend, forgot password, friendly errors) verified on the emulator; provider-owner role trigger + backfill (migration 008); 13 Dec audit doc |
 | 2026-12-13 | Supervisor progress report in `docs/report/`: Overleaf-ready LaTeX with 15 device screenshots, scenario and requirement coverage tables, evidence and a risk register |
+| 2026-12-13 | Phase 0 closed: in-sheet validation feedback, persisted `distance_kind` (migration 009) shown as “by road”, 36 tests, both fixes verified on the emulator; P1 rows cleared from the report |
